@@ -50,12 +50,16 @@ func NewOpenAIFactory(
 			tracerProvider,
 			loggerProvider,
 		)
-		return newOpenAIUpstreamWithClient(config, client, logger)
+		return newOpenAIUpstreamWithClient(config, client, logger), nil
 	}
 }
 
 // newOpenAIUpstreamWithClient creates a new OpenAI upstream with a custom HTTP client for testing.
-func newOpenAIUpstreamWithClient(config *conf.OpenAIConfig, client option.HTTPClient, logger *slog.Logger) (repo *upstream, err error) {
+func newOpenAIUpstreamWithClient(
+	config *conf.OpenAIConfig,
+	client option.HTTPClient,
+	logger *slog.Logger,
+) *upstream {
 	options := []option.RequestOption{
 		option.WithAPIKey(config.ApiKey),
 	}
@@ -69,15 +73,17 @@ func newOpenAIUpstreamWithClient(config *conf.OpenAIConfig, client option.HTTPCl
 		options = append(options, option.WithHTTPClient(client))
 	}
 
-	repo = &upstream{
+	return &upstream{
 		config: config,
 		client: new(openai.NewClient(options...)),
 		log:    logger,
 	}
-	return repo, nil
 }
 
-func (r *upstream) chatWithCompletion(ctx context.Context, req *entity.ChatRequest) (resp *entity.ChatResponse, err error) {
+func (r *upstream) chatWithCompletion(
+	ctx context.Context,
+	req *entity.ChatRequest,
+) (resp *entity.ChatResponse, err error) {
 	openAIReq := r.convertRequestToOpenAIChat(req)
 
 	openAIResp, err := r.client.Chat.Completions.New(ctx, openAIReq)
@@ -90,7 +96,10 @@ func (r *upstream) chatWithCompletion(ctx context.Context, req *entity.ChatReque
 	return
 }
 
-func (r *upstream) chatWithResponses(ctx context.Context, req *entity.ChatRequest) (resp *entity.ChatResponse, err error) {
+func (r *upstream) chatWithResponses(
+	ctx context.Context,
+	req *entity.ChatRequest,
+) (resp *entity.ChatResponse, err error) {
 	openAIReq := r.convertRequestToOpenAIResponses(req)
 
 	openAIResp, err := r.client.Responses.New(ctx, openAIReq)
@@ -150,7 +159,10 @@ func (c *openAIChatStreamClient) AsSeq() iter.Seq2[*entity.ChatEvent, error] {
 	}
 }
 
-func (r *upstream) chatStreamWithCompletion(ctx context.Context, req *entity.ChatRequest) iter.Seq2[*entity.ChatEvent, error] {
+func (r *upstream) chatStreamWithCompletion(
+	ctx context.Context,
+	req *entity.ChatRequest,
+) iter.Seq2[*entity.ChatEvent, error] {
 	openAIReq := r.convertRequestToOpenAIChat(req)
 	openAIReq.StreamOptions.IncludeUsage = openai.Opt(true)
 	stream := r.client.Chat.Completions.NewStreaming(ctx, openAIReq)
@@ -207,7 +219,10 @@ func (c *openAIResponseStreamClient) AsSeq() iter.Seq2[*entity.ChatEvent, error]
 	}
 }
 
-func (r *upstream) chatStreamWithResponses(ctx context.Context, req *entity.ChatRequest) iter.Seq2[*entity.ChatEvent, error] {
+func (r *upstream) chatStreamWithResponses(
+	ctx context.Context,
+	req *entity.ChatRequest,
+) iter.Seq2[*entity.ChatEvent, error] {
 	openAIReq := r.convertRequestToOpenAIResponses(req)
 	stream := r.client.Responses.NewStreaming(ctx, openAIReq)
 

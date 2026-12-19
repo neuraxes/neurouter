@@ -30,7 +30,11 @@ func TestRemoveReasoningContents(t *testing.T) {
 			return &v1.Content{Id: id, Phase: v1.ContentPhase_CONTENT_PHASE_REASONING, Content: v1.NewTextContent(text)}
 		}
 		opaqueReasoning := func(id string) *v1.Content {
-			return &v1.Content{Id: id, Phase: v1.ContentPhase_CONTENT_PHASE_REASONING, Content: &v1.Content_Opaque{Opaque: "invalid"}}
+			return &v1.Content{
+				Id:      id,
+				Phase:   v1.ContentPhase_CONTENT_PHASE_REASONING,
+				Content: &v1.Content_Opaque{Opaque: "invalid"},
+			}
 		}
 		plain := reasoning("rs-plain", "Remove this summary")
 		anonymousPlain := reasoning("", "Remove this anonymous summary")

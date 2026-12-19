@@ -1,7 +1,7 @@
 server:
   http:
     addr: "${HTTP_ADDR:0.0.0.0:8000}"
-    timeout: "${HTTP_TIMEOUT:600s}"
+    timeout: "${HTTP_TIMEOUT:1800s}"
     cors:
       allowed_origins:
         - "*"
@@ -20,7 +20,7 @@ server:
         - "x-stainless-runtime-version"
   grpc:
     addr: "${GRPC_ADDR:0.0.0.0:9000}"
-    timeout: "${GRPC_TIMEOUT:600s}"
+    timeout: "${GRPC_TIMEOUT:1800s}"
   jwt_key: "${JWT_KEY:}"
 data:
   enable_otel_events: ${ENABLE_OTEL_EVENTS:false}

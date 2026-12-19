@@ -169,7 +169,11 @@ func TestConvertMessageToOpenAIChat(t *testing.T) {
 			result := params[0].OfUser
 			So(result.Content.OfArrayOfContentParts, ShouldHaveLength, 2)
 			So(result.Content.OfArrayOfContentParts[0].OfText.Text, ShouldEqual, "Here is a image:")
-			So(result.Content.OfArrayOfContentParts[1].OfImageURL.ImageURL.URL, ShouldEqual, "https://example.com/image.jpg")
+			So(
+				result.Content.OfArrayOfContentParts[1].OfImageURL.ImageURL.URL,
+				ShouldEqual,
+				"https://example.com/image.jpg",
+			)
 		})
 
 		Convey("with name", func() {
@@ -404,10 +408,12 @@ func TestConvertMessageToOpenAIChat(t *testing.T) {
 					{
 						Content: &v1.Content_ToolUse{
 							ToolUse: &v1.ToolUse{
-								Id:     "call-3",
-								Name:   "search",
-								Type:   v1.ToolType_TOOL_TYPE_FUNCTION,
-								Inputs: []*v1.ToolUse_Input{{Input: &v1.ToolUse_Input_Text{Text: `{"query":"weather"}`}}},
+								Id:   "call-3",
+								Name: "search",
+								Type: v1.ToolType_TOOL_TYPE_FUNCTION,
+								Inputs: []*v1.ToolUse_Input{
+									{Input: &v1.ToolUse_Input_Text{Text: `{"query":"weather"}`}},
+								},
 							},
 						},
 					},

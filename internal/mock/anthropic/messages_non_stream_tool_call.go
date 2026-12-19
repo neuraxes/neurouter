@@ -80,13 +80,21 @@ var NonStreamToolCall = &Fixture{
 			{
 				Role: v1.Role_ROLE_SYSTEM,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("You are a conversion-test assistant. When the user asks for fresh or external facts and a matching tool is available, call exactly one tool before producing final prose.")},
+					{
+						Content: v1.NewTextContent(
+							"You are a conversion-test assistant. When the user asks for fresh or external facts and a matching tool is available, call exactly one tool before producing final prose.",
+						),
+					},
 				},
 			},
 			{
 				Role: v1.Role_ROLE_USER,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("Use the get_weather tool for Shanghai on 2025-11-10. Do not answer from memory. Return no final prose until the tool has been called.")},
+					{
+						Content: v1.NewTextContent(
+							"Use the get_weather tool for Shanghai on 2025-11-10. Do not answer from memory. Return no final prose until the tool has been called.",
+						),
+					},
 				},
 			},
 		},
@@ -101,7 +109,11 @@ var NonStreamToolCall = &Fixture{
 			Id:   "gen-1782639386-Li6vCZE4duB99RWBlwEB",
 			Role: v1.Role_ROLE_MODEL,
 			Contents: []*v1.Content{
-				{Content: v1.NewTextContent("Sure! Let me fetch the weather data for Shanghai on 2025-11-10 right away.")},
+				{
+					Content: v1.NewTextContent(
+						"Sure! Let me fetch the weather data for Shanghai on 2025-11-10 right away.",
+					),
+				},
 				{
 					Content: &v1.Content_ToolUse{
 						ToolUse: &v1.ToolUse{

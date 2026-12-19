@@ -33,7 +33,7 @@ func jwtAuth(c *conf.Server) middleware.Middleware {
 	if jwtSecret == "" {
 		return nil
 	}
-	return jwt.Server(func(token *jwt5.Token) (any, error) {
+	return jwt.Server(func(*jwt5.Token) (any, error) {
 		return []byte(jwtSecret), nil
 	})
 }

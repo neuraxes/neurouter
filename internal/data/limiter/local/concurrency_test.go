@@ -19,6 +19,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	. "github.com/smartystreets/goconvey/convey"
@@ -156,7 +157,9 @@ func TestConcurrencyLimiter_DynamicDelay(t *testing.T) {
 			limiter.recordWaitTime(1 * time.Second)
 			newDelay := time.Duration(limiter.estimatedDelay.Load())
 
-			expectedDelay := time.Duration(ewmaAlpha*float64(1*time.Second) + (1-ewmaAlpha)*float64(defaultConcurrencyDelay))
+			expectedDelay := time.Duration(
+				ewmaAlpha*float64(1*time.Second) + (1-ewmaAlpha)*float64(defaultConcurrencyDelay),
+			)
 			So(newDelay, ShouldEqual, expectedDelay)
 		})
 
@@ -320,22 +323,18 @@ func TestConcurrencyReservation_Wait(t *testing.T) {
 			res2, err := limiter.Reserve()
 			So(err, ShouldBeNil)
 
-			ctx, cancel := context.WithCancel(context.Background())
 			var waitErr error
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(t.Context())
+				result := make(chan error, 1)
+				go func() {
+					result <- res2.Wait(ctx)
+				}()
 
-			// Wait with cancellable context
-			go func() {
-				waitErr = res2.Wait(ctx)
-			}()
-
-			// Give some time to ensure Wait() is blocking
-			time.Sleep(1 * time.Millisecond)
-
-			// Cancel the context
-			cancel()
-
-			// Wait should return context error
-			time.Sleep(1 * time.Millisecond)
+				synctest.Wait()
+				cancel()
+				waitErr = <-result
+			})
 			So(waitErr, ShouldEqual, context.Canceled)
 
 			res1.Cancel()

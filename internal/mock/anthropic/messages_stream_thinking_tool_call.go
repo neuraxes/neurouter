@@ -37,8 +37,18 @@ func streamThinkingToolCallChatEvents() []*v1.ChatEvent {
 		id.of(v1.NewMessageStartEvent("gen-1782639618-FBlJV7iR8SzgzHP8zhu2", "anthropic/claude-4.6-sonnet-20260217")),
 		id.of(v1.NewContentStartTextEvent(0, v1.ContentPhase_CONTENT_PHASE_REASONING)),
 		id.of(v1.NewContentDeltaTextEvent(0, "The")),
-		id.of(v1.NewContentDeltaTextEvent(0, " user wants me to choose the best provider based on wait_ms and error_rate metrics:\n\n- OpenAI: wait_ms=1800, error_rate=")),
-		id.of(v1.NewContentDeltaTextEvent(0, "0.12\n- Anthropic: wait_ms=120, error_rate=0.01\n- Gemini: wait_ms=400, error_rate=0.04\n\nAnthropic clearly")),
+		id.of(
+			v1.NewContentDeltaTextEvent(
+				0,
+				" user wants me to choose the best provider based on wait_ms and error_rate metrics:\n\n- OpenAI: wait_ms=1800, error_rate=",
+			),
+		),
+		id.of(
+			v1.NewContentDeltaTextEvent(
+				0,
+				"0.12\n- Anthropic: wait_ms=120, error_rate=0.01\n- Gemini: wait_ms=400, error_rate=0.04\n\nAnthropic clearly",
+			),
+		),
 		id.of(v1.NewContentDeltaTextEvent(0, " wins on both metrics - lowest wait time (120ms) and lowest error rate")),
 		id.of(v1.NewContentDeltaTextEvent(0, " (0.01). I'll route to Anthropic.")),
 		id.of(v1.NewContentDeltaSignatureEvent(0, streamThinkingToolCallSignature)),
@@ -46,15 +56,27 @@ func streamThinkingToolCallChatEvents() []*v1.ChatEvent {
 		id.of(v1.NewContentStartTextEvent(1, v1.ContentPhase_CONTENT_PHASE_NORMAL)),
 		id.of(v1.NewContentDeltaTextEvent(1, "Anthropic is the clear winner here —")),
 		id.of(v1.NewContentDeltaTextEvent(1, " it has both the **lowest wait time** (120 ms vs. 400")),
-		id.of(v1.NewContentDeltaTextEvent(1, " ms and 1800 ms) and the **lowest error rate** (0.01 vs. 0.04 and 0.12). No")),
+		id.of(
+			v1.NewContentDeltaTextEvent(
+				1,
+				" ms and 1800 ms) and the **lowest error rate** (0.01 vs. 0.04 and 0.12). No",
+			),
+		),
 		id.of(v1.NewContentDeltaTextEvent(1, " trade-off needed; I'll route straight to Anthropic.")),
 		id.of(v1.NewContentStopEvent(1)),
 		id.of(v1.NewContentStartToolUseEvent(2, "toolu_01GqmkpGoJRfAT2zBdva1bgV", "get_route_decision")),
 		id.of(v1.NewContentDeltaToolInputTextEvent(2, `{"request_id": "req_fixture_stream_001`)),
 		id.of(v1.NewContentDeltaToolInputTextEvent(2, `", "provider": "anthropic`)),
 		id.of(v1.NewContentDeltaToolInputTextEvent(2, `", "observed_wait_ms": 120`)),
-		id.of(v1.NewContentDeltaToolInputTextEvent(2, `, "reason": "Anthropic has the lowest wait time (120 ms) and the lowest error rate (0.01),`)),
-		id.of(v1.NewContentDeltaToolInputTextEvent(2, ` outperforming both OpenAI and Gemini on every relevant metric.`)),
+		id.of(
+			v1.NewContentDeltaToolInputTextEvent(
+				2,
+				`, "reason": "Anthropic has the lowest wait time (120 ms) and the lowest error rate (0.01),`,
+			),
+		),
+		id.of(
+			v1.NewContentDeltaToolInputTextEvent(2, ` outperforming both OpenAI and Gemini on every relevant metric.`),
+		),
 		id.of(v1.NewContentDeltaToolInputTextEvent(2, `"}`)),
 		id.of(v1.NewContentStopEvent(2)),
 		id.of(v1.NewContentSnapshotEvent(&v1.Content{
@@ -87,13 +109,21 @@ var StreamThinkingToolCall = &Fixture{
 			{
 				Role: v1.Role_ROLE_SYSTEM,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("You are a conversion-test assistant. Think briefly, then use the routing decision tool exactly once.")},
+					{
+						Content: v1.NewTextContent(
+							"You are a conversion-test assistant. Think briefly, then use the routing decision tool exactly once.",
+						),
+					},
 				},
 			},
 			{
 				Role: v1.Role_ROLE_USER,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("Choose a provider for chat request req_fixture_stream_001. OpenAI has wait_ms=1800 and error_rate=0.12. Anthropic has wait_ms=120 and error_rate=0.01. Gemini has wait_ms=400 and error_rate=0.04. Call get_route_decision with the best provider and a short reason.")},
+					{
+						Content: v1.NewTextContent(
+							"Choose a provider for chat request req_fixture_stream_001. OpenAI has wait_ms=1800 and error_rate=0.12. Anthropic has wait_ms=120 and error_rate=0.01. Gemini has wait_ms=400 and error_rate=0.04. Call get_route_decision with the best provider and a short reason.",
+						),
+					},
 				},
 			},
 		},

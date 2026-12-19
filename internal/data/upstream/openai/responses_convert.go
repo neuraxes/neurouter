@@ -26,11 +26,12 @@ import (
 
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
 	"github.com/neuraxes/neurouter/internal/biz/entity"
+	"github.com/neuraxes/neurouter/internal/util"
 )
 
 func (r *upstream) convertRequestToOpenAIResponses(req *entity.ChatRequest) responses.ResponseNewParams {
 	openAIReq := responses.ResponseNewParams{
-		Model:    openaishared.ResponsesModel(req.Model),
+		Model:    req.Model,
 		Store:    openai.Opt(false),
 		Metadata: openaishared.Metadata(req.Metadata),
 	}
@@ -63,7 +64,10 @@ func (r *upstream) convertRequestToOpenAIResponses(req *entity.ChatRequest) resp
 			}
 			openAIReq.Tools = append(openAIReq.Tools, responses.ToolUnionParam{OfFunction: openAITool})
 		case *v1.Tool_Custom_:
-			custom := &responses.CustomToolParam{Name: t.Custom.GetName(), Description: openai.Opt(t.Custom.GetDescription())}
+			custom := &responses.CustomToolParam{
+				Name:        t.Custom.GetName(),
+				Description: openai.Opt(t.Custom.GetDescription()),
+			}
 			if syntax, definition := t.Custom.GrammarDefinition(); syntax != "" {
 				custom.Format = openaishared.CustomToolInputFormatParamOfGrammar(definition, syntax)
 			}
@@ -78,7 +82,10 @@ func (r *upstream) convertRequestToOpenAIResponses(req *entity.ChatRequest) resp
 	return openAIReq
 }
 
-func (r *upstream) convertGenerationConfigToOpenAIResponses(config *v1.GenerationConfig, req *responses.ResponseNewParams) {
+func (r *upstream) convertGenerationConfigToOpenAIResponses(
+	config *v1.GenerationConfig,
+	req *responses.ResponseNewParams,
+) {
 	if config.MaxTokens != nil {
 		req.MaxOutputTokens = openai.Opt(config.GetMaxTokens())
 	}
@@ -89,7 +96,8 @@ func (r *upstream) convertGenerationConfigToOpenAIResponses(config *v1.Generatio
 		req.TopP = openai.Opt(float64(config.GetTopP()))
 	}
 
-	if reasoning := config.ReasoningConfig; reasoning != nil && reasoning.Effort > v1.ReasoningEffort_REASONING_EFFORT_UNSPECIFIED {
+	if reasoning := config.ReasoningConfig; reasoning != nil &&
+		reasoning.Effort > v1.ReasoningEffort_REASONING_EFFORT_UNSPECIFIED {
 		req.Reasoning.Effort = convertReasoningEffortToOpenAI(reasoning.Effort)
 		if reasoning.Effort >= v1.ReasoningEffort_REASONING_EFFORT_MINIMAL && !r.config.ResponsesUseRawReasoning {
 			req.Reasoning.Summary = openaishared.ReasoningSummaryAuto
@@ -136,13 +144,13 @@ func (r *upstream) convertMessageToOpenAIResponses(message *v1.Message) []respon
 		}
 		var content responses.EasyInputMessageContentUnionParam
 		if message.Role == v1.Role_ROLE_MODEL {
-			var text string
+			var sb strings.Builder
 			for _, part := range messageContent {
 				if part.OfInputText != nil {
-					text += part.OfInputText.Text
+					sb.WriteString(part.OfInputText.Text)
 				}
 			}
-			content.OfString = openai.Opt(text)
+			content.OfString = openai.Opt(sb.String())
 		} else {
 			content.OfInputItemContentList = messageContent
 		}
@@ -193,9 +201,15 @@ func (r *upstream) convertMessageToOpenAIResponses(message *v1.Message) []respon
 				flushMessage()
 				item := reasoningItem(content.GetId())
 				if r.config.ResponsesUseRawReasoning {
-					item.Content = append(item.Content, responses.ResponseReasoningItemContentParam{Text: c.Text.GetText()})
+					item.Content = append(
+						item.Content,
+						responses.ResponseReasoningItemContentParam{Text: c.Text.GetText()},
+					)
 				} else {
-					item.Summary = append(item.Summary, responses.ResponseReasoningItemSummaryParam{Text: c.Text.GetText()})
+					item.Summary = append(
+						item.Summary,
+						responses.ResponseReasoningItemSummaryParam{Text: c.Text.GetText()},
+					)
 				}
 				continue
 			}
@@ -228,7 +242,11 @@ func (r *upstream) convertMessageToOpenAIResponses(message *v1.Message) []respon
 			flushMessage()
 			switch c.ToolUse.GetType() {
 			case v1.ToolType_TOOL_TYPE_CUSTOM:
-				call := responses.ResponseInputItemParamOfCustomToolCall(c.ToolUse.GetId(), c.ToolUse.GetTextualInput(), c.ToolUse.GetName())
+				call := responses.ResponseInputItemParamOfCustomToolCall(
+					c.ToolUse.GetId(),
+					c.ToolUse.GetTextualInput(),
+					c.ToolUse.GetName(),
+				)
 				if content.GetId() != "" {
 					call.OfCustomToolCall.ID = openai.Opt(content.GetId())
 				}
@@ -285,7 +303,9 @@ func (r *upstream) convertMessageToOpenAIResponses(message *v1.Message) []respon
 	return items
 }
 
-func convertCustomToolOutputToOpenAIResponses(result *v1.ToolResult) responses.ResponseCustomToolCallOutputOutputUnionParam {
+func convertCustomToolOutputToOpenAIResponses(
+	result *v1.ToolResult,
+) responses.ResponseCustomToolCallOutputOutputUnionParam {
 	var parts []responses.ResponseCustomToolCallOutputOutputOutputContentListItemUnionParam
 	hasImage := false
 	for _, output := range result.GetOutputs() {
@@ -297,7 +317,9 @@ func convertCustomToolOutputToOpenAIResponses(result *v1.ToolResult) responses.R
 		case *v1.ToolResult_Output_Image:
 			hasImage = true
 			parts = append(parts, responses.ResponseCustomToolCallOutputOutputOutputContentListItemUnionParam{
-				OfInputImage: &responses.ResponseInputImageParam{ImageURL: openai.Opt(convertImageToOpenAIURL(value.Image))},
+				OfInputImage: &responses.ResponseInputImageParam{
+					ImageURL: openai.Opt(convertImageToOpenAIURL(value.Image)),
+				},
 			})
 		}
 	}
@@ -327,10 +349,13 @@ func convertContentPhaseToOpenAIResponses(role v1.Role, phase v1.ContentPhase) r
 	return ""
 }
 
-func (r *upstream) convertResponseFromOpenAIResponses(req *entity.ChatRequest, openAIResp *responses.Response) *entity.ChatResponse {
+func (r *upstream) convertResponseFromOpenAIResponses(
+	req *entity.ChatRequest,
+	openAIResp *responses.Response,
+) *entity.ChatResponse {
 	resp := &entity.ChatResponse{
 		Id:         req.GetId(),
-		Model:      string(openAIResp.Model),
+		Model:      openAIResp.Model,
 		Status:     convertStatusFromOpenAIResponses(openAIResp),
 		Statistics: convertStatisticsFromOpenAIResponses(&openAIResp.Usage),
 		Message: &v1.Message{
@@ -464,10 +489,10 @@ func convertStatisticsFromOpenAIResponses(usage *responses.ResponseUsage) *v1.St
 	}
 
 	return &v1.Statistics{Usage: &v1.Usage{
-		InputTokens:       uint32(max(usage.InputTokens, 0)),
-		OutputTokens:      uint32(max(usage.OutputTokens, 0)),
-		CachedInputTokens: uint32(max(usage.InputTokensDetails.CachedTokens, 0)),
-		ReasoningTokens:   uint32(max(usage.OutputTokensDetails.ReasoningTokens, 0)),
+		InputTokens:       util.ClampUint32(usage.InputTokens),
+		OutputTokens:      util.ClampUint32(usage.OutputTokens),
+		CachedInputTokens: util.ClampUint32(usage.InputTokensDetails.CachedTokens),
+		ReasoningTokens:   util.ClampUint32(usage.OutputTokensDetails.ReasoningTokens),
 	}}
 }
 
@@ -487,41 +512,15 @@ func (c *openAIResponseStreamClient) convertStreamEventFromOpenAIResponses(
 	case "response.created":
 		c.messageStarted = true
 		events = append(events,
-			c.newChatEvent(v1.NewMessageStartEvent(event.Response.ID, string(event.Response.Model))))
+			c.newChatEvent(v1.NewMessageStartEvent(event.Response.ID, event.Response.Model)))
 
 	case "response.in_progress":
 
 	case "response.output_item.added":
-		c.outputPhase[event.OutputIndex] = convertOutputMessagePhaseFromOpenAIResponses(event.Item.Phase)
-		if event.Item.Type == "function_call" || event.Item.Type == "custom_tool_call" {
-			c.hasToolCall = true
-			index := c.openBlock(event.OutputIndex)
-			var start *v1.ChatEvent_ContentStart
-			if event.Item.Type == "custom_tool_call" {
-				start = v1.NewIdentifiedContentStartCustomToolUseEvent(event.Item.ID, index, event.Item.CallID, event.Item.Name)
-			} else {
-				start = v1.NewIdentifiedContentStartToolUseEvent(event.Item.ID, index, event.Item.CallID, event.Item.Name)
-			}
-			events = append(events, c.newChatEvent(start))
-		}
+		c.handleOutputItemAdded(&events, event)
 
 	case "response.content_part.added":
-		switch event.Part.Type {
-		case "output_text":
-			index := c.openBlock(event.OutputIndex)
-			events = append(events, c.newChatEvent(v1.NewIdentifiedContentStartTextEvent(
-				event.ItemID,
-				index,
-				c.outputPhase[event.OutputIndex],
-			)))
-		case "reasoning_text":
-			index := c.openBlock(event.OutputIndex)
-			events = append(events, c.newChatEvent(v1.NewIdentifiedContentStartTextEvent(
-				event.ItemID,
-				index,
-				v1.ContentPhase_CONTENT_PHASE_REASONING,
-			)))
-		}
+		c.handleContentPartAdded(&events, event)
 
 	case "response.content_part.done":
 		if event.Part.Type == "output_text" || event.Part.Type == "reasoning_text" {
@@ -563,43 +562,110 @@ func (c *openAIResponseStreamClient) convertStreamEventFromOpenAIResponses(
 		events = append(events, c.newChatEvent(v1.NewContentDeltaToolInputTextEvent(index, event.Delta)))
 
 	case "response.output_item.done":
-		item := event.Item
-		if item.Type == "function_call" || item.Type == "custom_tool_call" {
-			c.hasToolCall = true
-		}
-		c.closeOutputBlock(&events, event.OutputIndex)
-		if item.Type == "reasoning" {
-			reasoning := item.AsReasoning()
-			if reasoning.EncryptedContent != "" {
-				index := c.nextIndex
-				c.nextIndex++
-				events = append(events, c.newChatEvent(v1.NewContentSnapshotEvent(&v1.Content{
-					Id:      reasoning.ID,
-					Index:   new(index),
-					Phase:   v1.ContentPhase_CONTENT_PHASE_REASONING,
-					Content: &v1.Content_Opaque{Opaque: reasoning.EncryptedContent},
-				})))
-			}
-		}
+		c.handleOutputItemDone(&events, event)
 
 	case "response.completed", "response.incomplete", "response.failed":
-		c.closeOpenBlocks(&events)
-		status := convertStatusFromOpenAIResponses(&event.Response)
-		if status == v1.ChatStatus_CHAT_STATUS_COMPLETED && c.hasToolCall {
-			status = v1.ChatStatus_CHAT_STATUS_PENDING_TOOL_USE
-		}
-		stop := c.newChatEvent(v1.NewMessageStopEvent(status))
-		if statistics := convertStatisticsFromOpenAIResponses(&event.Response.Usage); statistics != nil {
-			stop.Usage = statistics.Usage
-		}
-		events = append(events, stop)
-		c.stopEmitted = true
+		c.handleTerminalResponse(&events, &event.Response)
 
 	case "error":
 		return nil, fmt.Errorf("responses stream error %s: %s", event.Code, event.Message)
 	}
 
 	return events, nil
+}
+
+func (c *openAIResponseStreamClient) handleOutputItemAdded(
+	events *[]*entity.ChatEvent,
+	event responses.ResponseStreamEventUnion,
+) {
+	c.outputPhase[event.OutputIndex] = convertOutputMessagePhaseFromOpenAIResponses(event.Item.Phase)
+	if event.Item.Type != "function_call" && event.Item.Type != "custom_tool_call" {
+		return
+	}
+	c.hasToolCall = true
+	index := c.openBlock(event.OutputIndex)
+	var start *v1.ChatEvent_ContentStart
+	if event.Item.Type == "custom_tool_call" {
+		start = v1.NewIdentifiedContentStartCustomToolUseEvent(
+			event.Item.ID,
+			index,
+			event.Item.CallID,
+			event.Item.Name,
+		)
+	} else {
+		start = v1.NewIdentifiedContentStartToolUseEvent(
+			event.Item.ID,
+			index,
+			event.Item.CallID,
+			event.Item.Name,
+		)
+	}
+	*events = append(*events, c.newChatEvent(start))
+}
+
+func (c *openAIResponseStreamClient) handleContentPartAdded(
+	events *[]*entity.ChatEvent,
+	event responses.ResponseStreamEventUnion,
+) {
+	switch event.Part.Type {
+	case "output_text":
+		index := c.openBlock(event.OutputIndex)
+		*events = append(*events, c.newChatEvent(v1.NewIdentifiedContentStartTextEvent(
+			event.ItemID,
+			index,
+			c.outputPhase[event.OutputIndex],
+		)))
+	case "reasoning_text":
+		index := c.openBlock(event.OutputIndex)
+		*events = append(*events, c.newChatEvent(v1.NewIdentifiedContentStartTextEvent(
+			event.ItemID,
+			index,
+			v1.ContentPhase_CONTENT_PHASE_REASONING,
+		)))
+	}
+}
+
+func (c *openAIResponseStreamClient) handleOutputItemDone(
+	events *[]*entity.ChatEvent,
+	event responses.ResponseStreamEventUnion,
+) {
+	item := event.Item
+	if item.Type == "function_call" || item.Type == "custom_tool_call" {
+		c.hasToolCall = true
+	}
+	c.closeOutputBlock(events, event.OutputIndex)
+	if item.Type != "reasoning" {
+		return
+	}
+	reasoning := item.AsReasoning()
+	if reasoning.EncryptedContent == "" {
+		return
+	}
+	index := c.nextIndex
+	c.nextIndex++
+	*events = append(*events, c.newChatEvent(v1.NewContentSnapshotEvent(&v1.Content{
+		Id:      reasoning.ID,
+		Index:   new(index),
+		Phase:   v1.ContentPhase_CONTENT_PHASE_REASONING,
+		Content: &v1.Content_Opaque{Opaque: reasoning.EncryptedContent},
+	})))
+}
+
+func (c *openAIResponseStreamClient) handleTerminalResponse(
+	events *[]*entity.ChatEvent,
+	resp *responses.Response,
+) {
+	c.closeOpenBlocks(events)
+	status := convertStatusFromOpenAIResponses(resp)
+	if status == v1.ChatStatus_CHAT_STATUS_COMPLETED && c.hasToolCall {
+		status = v1.ChatStatus_CHAT_STATUS_PENDING_TOOL_USE
+	}
+	stop := c.newChatEvent(v1.NewMessageStopEvent(status))
+	if statistics := convertStatisticsFromOpenAIResponses(&resp.Usage); statistics != nil {
+		stop.Usage = statistics.Usage
+	}
+	*events = append(*events, stop)
+	c.stopEmitted = true
 }
 
 func (c *openAIResponseStreamClient) finish() []*entity.ChatEvent {

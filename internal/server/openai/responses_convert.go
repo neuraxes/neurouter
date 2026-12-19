@@ -43,7 +43,7 @@ func convertChatRequestFromOpenAIResponses(body []byte) (*v1.ChatRequest, error)
 
 	chatReq := &v1.ChatRequest{
 		Session:  req.PromptCacheKey.Value,
-		Model:    string(req.Model),
+		Model:    req.Model,
 		Config:   convertGenerationConfigFromOpenAIResponses(&req),
 		Tools:    convertToolsFromOpenAIResponses(req.Tools),
 		Metadata: map[string]string(req.Metadata),
@@ -174,13 +174,26 @@ func convertInputItemFromOpenAIResponses(item gjson.Result) *v1.Message {
 			for _, part := range output.Array() {
 				switch part.Get("type").String() {
 				case "input_text":
-					result.Outputs = append(result.Outputs, &v1.ToolResult_Output{Output: &v1.ToolResult_Output_Text{Text: part.Get("text").String()}})
+					result.Outputs = append(
+						result.Outputs,
+						&v1.ToolResult_Output{Output: &v1.ToolResult_Output_Text{Text: part.Get("text").String()}},
+					)
 				case "input_image":
-					result.Outputs = append(result.Outputs, &v1.ToolResult_Output{Output: &v1.ToolResult_Output_Image{Image: convertImageFromOpenAIURL(part.Get("image_url").String())}})
+					result.Outputs = append(
+						result.Outputs,
+						&v1.ToolResult_Output{
+							Output: &v1.ToolResult_Output_Image{
+								Image: convertImageFromOpenAIURL(part.Get("image_url").String()),
+							},
+						},
+					)
 				}
 			}
 		}
-		return &v1.Message{Role: v1.Role_ROLE_USER, Contents: []*v1.Content{{Content: &v1.Content_ToolResult{ToolResult: result}}}}
+		return &v1.Message{
+			Role:     v1.Role_ROLE_USER,
+			Contents: []*v1.Content{{Content: &v1.Content_ToolResult{ToolResult: result}}},
+		}
 	case "function_call_output":
 		output := item.Get("output")
 		var text string

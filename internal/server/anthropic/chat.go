@@ -59,7 +59,7 @@ func (s *Server) handleMessageCompletion(httpCtx http.Context) (err error) {
 			}
 			err := s.chatSvc.ChatStream(req.(*v1.ChatRequest), streamServer)
 			if err == nil {
-				streamServer.sendMessageStopEvent()
+				err = streamServer.sendMessageStopEvent()
 			}
 			if s.otelLogger != nil {
 				util.EmitEvent(ctx, s.otelLogger, util.EventServerRespSent, streamServer.buffer.Bytes())
@@ -69,25 +69,25 @@ func (s *Server) handleMessageCompletion(httpCtx http.Context) (err error) {
 
 		_, err = m(httpCtx, req)
 	} else {
-		var emitCtx context.Context = httpCtx
+		var respBytes []byte
 		m := httpCtx.Middleware(func(ctx context.Context, req any) (any, error) {
-			emitCtx = ctx
 			util.EmitEvent(ctx, s.otelLogger, util.EventServerReqReceived, requestBody)
-			return s.chatSvc.Chat(ctx, req.(*v1.ChatRequest))
+			resp, err := s.chatSvc.Chat(ctx, req.(*v1.ChatRequest))
+			if err != nil {
+				return nil, err
+			}
+			anthropicResp := convertChatResponseToAnthropic(resp)
+			respBytes, err = json.Marshal(anthropicResp)
+			if err != nil {
+				return nil, err
+			}
+			util.EmitEvent(ctx, s.otelLogger, util.EventServerRespSent, respBytes)
+			return resp, nil
 		})
 
-		resp, err := m(httpCtx, req)
-		if err != nil {
+		if _, err = m(httpCtx, req); err != nil {
 			return err
 		}
-
-		anthropicResp := convertChatResponseToAnthropic(resp.(*v1.ChatResponse))
-		respBytes, err := json.Marshal(anthropicResp)
-		if err != nil {
-			return err
-		}
-
-		util.EmitEvent(emitCtx, s.otelLogger, util.EventServerRespSent, respBytes)
 
 		err = httpCtx.Blob(200, "application/json", respBytes)
 		if err != nil {

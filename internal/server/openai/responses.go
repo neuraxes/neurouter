@@ -69,21 +69,22 @@ func (s *Server) handleResponses(httpCtx http.Context) (err error) {
 		return err
 	}
 
-	var eventCtx context.Context = httpCtx
+	var responseBody []byte
 	middleware := httpCtx.Middleware(func(ctx context.Context, req any) (any, error) {
-		eventCtx = ctx
 		util.EmitEvent(ctx, s.otelLogger, util.EventServerReqReceived, requestBody)
-		return s.chatSvc.Chat(ctx, req.(*v1.ChatRequest))
+		resp, err := s.chatSvc.Chat(ctx, req.(*v1.ChatRequest))
+		if err != nil {
+			return nil, err
+		}
+		responseBody, err = json.Marshal(convertChatResponseToOpenAIResponses(resp))
+		if err != nil {
+			return nil, err
+		}
+		util.EmitEvent(ctx, s.otelLogger, util.EventServerRespSent, responseBody)
+		return resp, nil
 	})
-	resp, err := middleware(httpCtx, req)
-	if err != nil {
+	if _, err := middleware(httpCtx, req); err != nil {
 		return err
 	}
-
-	responseBody, err := json.Marshal(convertChatResponseToOpenAIResponses(resp.(*v1.ChatResponse)))
-	if err != nil {
-		return err
-	}
-	util.EmitEvent(eventCtx, s.otelLogger, util.EventServerRespSent, responseBody)
 	return httpCtx.Blob(200, "application/json", responseBody)
 }

@@ -132,5 +132,7 @@ func (r *concurrencyReservation) Complete() {
 	r.Cancel()
 }
 
-var _ repository.RequestLimiter = (*ConcurrencyLimiter)(nil)
-var _ repository.Reservation = (*concurrencyReservation)(nil)
+var (
+	_ repository.RequestLimiter = (*ConcurrencyLimiter)(nil)
+	_ repository.Reservation    = (*concurrencyReservation)(nil)
+)

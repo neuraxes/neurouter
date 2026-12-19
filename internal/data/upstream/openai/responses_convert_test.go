@@ -235,7 +235,6 @@ func TestConvertRequestToOpenAIResponses(t *testing.T) {
 			So(items[0].OfReasoning.Content, ShouldHaveLength, 1)
 			So(items[0].OfReasoning.Content[0].Text, ShouldEqual, "raw")
 		})
-
 	})
 
 	Convey("Given native custom tool declarations", t, func() {
@@ -769,7 +768,7 @@ func TestConvertStreamEventFromOpenAIResponses(t *testing.T) {
 			`{"type":"response.completed","response":{"id":"resp-1","model":"gpt-5","status":"completed","output":[]}}`,
 		}
 
-		reducer := chat.NewChatEventReducer(slog.Default())
+		reducer := chat.NewEventReducer(slog.Default())
 		for _, rawEvent := range rawEvents {
 			var event responses.ResponseStreamEventUnion
 			So(json.Unmarshal([]byte(rawEvent), &event), ShouldBeNil)

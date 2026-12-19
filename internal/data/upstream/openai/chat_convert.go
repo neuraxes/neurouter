@@ -22,6 +22,7 @@ import (
 
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
 	"github.com/neuraxes/neurouter/internal/biz/entity"
+	"github.com/neuraxes/neurouter/internal/util"
 )
 
 func (r *upstream) convertRequestToOpenAIChat(req *entity.ChatRequest) openai.ChatCompletionNewParams {
@@ -111,215 +112,254 @@ func convertGenerationConfigToOpenAIChat(config *v1.GenerationConfig, req *opena
 }
 
 func (r *upstream) convertMessageToOpenAIChat(message *v1.Message) []openai.ChatCompletionMessageParamUnion {
-	plainText := ""
-	isPlainText := true
-
-	{
-		var sb strings.Builder
-		for _, content := range message.Contents {
-			switch c := content.Content.(type) {
-			case *v1.Content_Text:
-				if content.IsReasoning() {
-					continue
-				}
-				sb.WriteString(c.Text.GetText())
-			case *v1.Content_Image:
-				isPlainText = false
-			}
-		}
-		plainText = sb.String()
-	}
+	plainText, isPlainText := extractOpenAIChatPlainText(message.Contents)
 
 	switch message.Role {
 	case v1.Role_ROLE_SYSTEM:
-		m := &openai.ChatCompletionSystemMessageParam{}
-
-		if message.Name != "" {
-			m.Name = openai.Opt(message.Name)
-		}
-
-		if isPlainText && r.config.PreferStringContentForSystem {
-			m.Content.OfString = openai.Opt(plainText)
-		} else if isPlainText && r.config.PreferSinglePartContent {
-			m.Content.OfArrayOfContentParts = append(
-				m.Content.OfArrayOfContentParts,
-				openai.ChatCompletionContentPartTextParam{Text: plainText},
-			)
-		} else {
-			for _, content := range message.Contents {
-				switch c := content.GetContent().(type) {
-				case *v1.Content_Text:
-					m.Content.OfArrayOfContentParts = append(
-						m.Content.OfArrayOfContentParts,
-						openai.ChatCompletionContentPartTextParam{Text: c.Text.GetText()},
-					)
-				default:
-					r.log.Error("unsupported system content", "content", c)
-				}
-			}
-		}
-
-		return []openai.ChatCompletionMessageParamUnion{{OfSystem: m}}
+		return r.convertSystemMessageToOpenAIChat(message, plainText, isPlainText)
 	case v1.Role_ROLE_USER:
-		var result []openai.ChatCompletionMessageParamUnion
-		var userContents []*v1.Content
-
-		for _, content := range message.Contents {
-			switch c := content.GetContent().(type) {
-			case *v1.Content_ToolResult:
-				if c.ToolResult.GetType() == v1.ToolType_TOOL_TYPE_CUSTOM || c.ToolResult.GetType() == v1.ToolType_TOOL_TYPE_BUILTIN {
-					continue
-				}
-				toolMsg := &openai.ChatCompletionToolMessageParam{
-					ToolCallID: c.ToolResult.Id,
-				}
-
-				outputText := c.ToolResult.GetTextualOutput()
-				if r.config.PreferStringContentForTool {
-					toolMsg.Content.OfString = openai.Opt(outputText)
-				} else if r.config.PreferSinglePartContent {
-					toolMsg.Content.OfArrayOfContentParts = append(
-						toolMsg.Content.OfArrayOfContentParts,
-						openai.ChatCompletionContentPartTextParam{Text: outputText},
-					)
-				} else {
-					for _, content := range c.ToolResult.Outputs {
-						switch c := content.GetOutput().(type) {
-						case *v1.ToolResult_Output_Text:
-							toolMsg.Content.OfArrayOfContentParts = append(
-								toolMsg.Content.OfArrayOfContentParts,
-								openai.ChatCompletionContentPartTextParam{Text: c.Text},
-							)
-						default:
-							r.log.Error("unsupported tool result content", "content", c)
-						}
-					}
-				}
-
-				result = append(result, openai.ChatCompletionMessageParamUnion{OfTool: toolMsg})
-			default:
-				userContents = append(userContents, content)
-			}
-		}
-
-		// A message whose contents were all filtered out is dropped rather than sent as an empty user message.
-		if len(userContents) > 0 || len(message.Contents) == 0 {
-			m := &openai.ChatCompletionUserMessageParam{}
-
-			if message.Name != "" {
-				m.Name = openai.Opt(message.Name)
-			}
-
-			if isPlainText && r.config.PreferStringContentForUser {
-				m.Content.OfString = openai.Opt(plainText)
-			} else if isPlainText && r.config.PreferSinglePartContent {
-				m.Content.OfArrayOfContentParts = append(
-					m.Content.OfArrayOfContentParts,
-					openai.TextContentPart(plainText),
-				)
-			} else {
-				for _, content := range userContents {
-					switch c := content.GetContent().(type) {
-					case *v1.Content_Text:
-						m.Content.OfArrayOfContentParts = append(
-							m.Content.OfArrayOfContentParts,
-							openai.TextContentPart(c.Text.GetText()),
-						)
-					case *v1.Content_Image:
-						m.Content.OfArrayOfContentParts = append(
-							m.Content.OfArrayOfContentParts,
-							openai.ImageContentPart(
-								openai.ChatCompletionContentPartImageImageURLParam{
-									URL: convertImageToOpenAIURL(c.Image),
-								},
-							),
-						)
-					default:
-						r.log.Error("unsupported user content", "content", c)
-					}
-				}
-			}
-
-			result = append(result, openai.ChatCompletionMessageParamUnion{OfUser: m})
-		}
-
-		return result
+		return r.convertUserMessageToOpenAIChat(message, plainText, isPlainText)
 	case v1.Role_ROLE_MODEL:
-		m := &openai.ChatCompletionAssistantMessageParam{}
-
-		if message.Name != "" {
-			m.Name = openai.Opt(message.Name)
-		}
-
-		if isPlainText && r.config.PreferStringContentForAssistant {
-			m.Content.OfString = openai.Opt(plainText)
-		} else if isPlainText && r.config.PreferSinglePartContent {
-			m.Content.OfArrayOfContentParts = append(
-				m.Content.OfArrayOfContentParts,
-				openai.ChatCompletionAssistantMessageParamContentArrayOfContentPartUnion{
-					OfText: &openai.ChatCompletionContentPartTextParam{
-						Text: plainText,
-					},
-				},
-			)
-		} else {
-			for _, content := range message.Contents {
-				switch c := content.GetContent().(type) {
-				case *v1.Content_Text:
-					// Reasoning content should be ignored
-					if content.IsReasoning() {
-						continue
-					}
-					m.Content.OfArrayOfContentParts = append(
-						m.Content.OfArrayOfContentParts,
-						openai.ChatCompletionAssistantMessageParamContentArrayOfContentPartUnion{
-							OfText: &openai.ChatCompletionContentPartTextParam{
-								Text: c.Text.GetText(),
-							},
-						},
-					)
-				case *v1.Content_ToolUse:
-					// Tool calls will be processed later
-				case *v1.Content_Opaque:
-					// Opaque content is not supported by OpenAI
-				default:
-					r.log.Error("unsupported assistant content", "content", c)
-				}
-			}
-		}
-
-		for _, content := range message.Contents {
-			switch c := content.GetContent().(type) {
-			case *v1.Content_ToolUse:
-				if c.ToolUse.GetType() == v1.ToolType_TOOL_TYPE_CUSTOM || c.ToolUse.GetType() == v1.ToolType_TOOL_TYPE_BUILTIN {
-					continue
-				}
-				m.ToolCalls = append(m.ToolCalls, openai.ChatCompletionMessageToolCallUnionParam{
-					OfFunction: &openai.ChatCompletionMessageFunctionToolCallParam{
-						ID: c.ToolUse.Id,
-						Function: openai.ChatCompletionMessageFunctionToolCallFunctionParam{
-							Name:      c.ToolUse.Name,
-							Arguments: c.ToolUse.GetTextualInput(),
-						},
-					},
-				})
-			}
-		}
-
-		// OpenAI rejects an assistant message with neither content nor tool calls, which is what remains
-		// when every content is reasoning, opaque, or a custom/builtin tool call.
-		if len(message.Contents) > 0 && plainText == "" && len(m.ToolCalls) == 0 {
-			return nil
-		}
-
-		return []openai.ChatCompletionMessageParamUnion{{OfAssistant: m}}
+		return r.convertAssistantMessageToOpenAIChat(message, plainText, isPlainText)
 	default:
 		r.log.Error("unsupported message role", "role", message.Role)
 		return nil
 	}
 }
 
-func (r *upstream) convertResponseFromOpenAIChat(req *entity.ChatRequest, openAIResp *openai.ChatCompletion) (resp *entity.ChatResponse) {
+func extractOpenAIChatPlainText(contents []*v1.Content) (string, bool) {
+	var sb strings.Builder
+	isPlainText := true
+	for _, content := range contents {
+		switch c := content.Content.(type) {
+		case *v1.Content_Text:
+			if content.IsReasoning() {
+				continue
+			}
+			sb.WriteString(c.Text.GetText())
+		case *v1.Content_Image:
+			isPlainText = false
+		}
+	}
+	return sb.String(), isPlainText
+}
+
+func (r *upstream) convertSystemMessageToOpenAIChat(
+	message *v1.Message,
+	plainText string,
+	isPlainText bool,
+) []openai.ChatCompletionMessageParamUnion {
+	m := &openai.ChatCompletionSystemMessageParam{}
+	if message.Name != "" {
+		m.Name = openai.Opt(message.Name)
+	}
+
+	switch {
+	case isPlainText && r.config.PreferStringContentForSystem:
+		m.Content.OfString = openai.Opt(plainText)
+	case isPlainText && r.config.PreferSinglePartContent:
+		m.Content.OfArrayOfContentParts = append(
+			m.Content.OfArrayOfContentParts,
+			openai.ChatCompletionContentPartTextParam{Text: plainText},
+		)
+	default:
+		for _, content := range message.Contents {
+			switch c := content.GetContent().(type) {
+			case *v1.Content_Text:
+				m.Content.OfArrayOfContentParts = append(
+					m.Content.OfArrayOfContentParts,
+					openai.ChatCompletionContentPartTextParam{Text: c.Text.GetText()},
+				)
+			default:
+				r.log.Error("unsupported system content", "content", c)
+			}
+		}
+	}
+
+	return []openai.ChatCompletionMessageParamUnion{{OfSystem: m}}
+}
+
+func (r *upstream) convertToolResultToOpenAIChat(
+	result *v1.ToolResult,
+) (openai.ChatCompletionMessageParamUnion, bool) {
+	if result.GetType() == v1.ToolType_TOOL_TYPE_CUSTOM ||
+		result.GetType() == v1.ToolType_TOOL_TYPE_BUILTIN {
+		return openai.ChatCompletionMessageParamUnion{}, false
+	}
+
+	toolMsg := &openai.ChatCompletionToolMessageParam{
+		ToolCallID: result.Id,
+	}
+
+	outputText := result.GetTextualOutput()
+	switch {
+	case r.config.PreferStringContentForTool:
+		toolMsg.Content.OfString = openai.Opt(outputText)
+	case r.config.PreferSinglePartContent:
+		toolMsg.Content.OfArrayOfContentParts = append(
+			toolMsg.Content.OfArrayOfContentParts,
+			openai.ChatCompletionContentPartTextParam{Text: outputText},
+		)
+	default:
+		for _, output := range result.Outputs {
+			switch o := output.GetOutput().(type) {
+			case *v1.ToolResult_Output_Text:
+				toolMsg.Content.OfArrayOfContentParts = append(
+					toolMsg.Content.OfArrayOfContentParts,
+					openai.ChatCompletionContentPartTextParam{Text: o.Text},
+				)
+			default:
+				r.log.Error("unsupported tool result content", "content", o)
+			}
+		}
+	}
+
+	return openai.ChatCompletionMessageParamUnion{OfTool: toolMsg}, true
+}
+
+func (r *upstream) convertUserMessageToOpenAIChat(
+	message *v1.Message,
+	plainText string,
+	isPlainText bool,
+) []openai.ChatCompletionMessageParamUnion {
+	var result []openai.ChatCompletionMessageParamUnion
+	var userContents []*v1.Content
+
+	for _, content := range message.Contents {
+		switch c := content.GetContent().(type) {
+		case *v1.Content_ToolResult:
+			if toolMsg, ok := r.convertToolResultToOpenAIChat(c.ToolResult); ok {
+				result = append(result, toolMsg)
+			}
+		default:
+			userContents = append(userContents, content)
+		}
+	}
+
+	// A message whose contents were all filtered out is dropped rather than sent as an empty user message.
+	if len(userContents) == 0 && len(message.Contents) > 0 {
+		return result
+	}
+
+	m := &openai.ChatCompletionUserMessageParam{}
+	if message.Name != "" {
+		m.Name = openai.Opt(message.Name)
+	}
+
+	switch {
+	case isPlainText && r.config.PreferStringContentForUser:
+		m.Content.OfString = openai.Opt(plainText)
+	case isPlainText && r.config.PreferSinglePartContent:
+		m.Content.OfArrayOfContentParts = append(
+			m.Content.OfArrayOfContentParts,
+			openai.TextContentPart(plainText),
+		)
+	default:
+		for _, content := range userContents {
+			switch c := content.GetContent().(type) {
+			case *v1.Content_Text:
+				m.Content.OfArrayOfContentParts = append(
+					m.Content.OfArrayOfContentParts,
+					openai.TextContentPart(c.Text.GetText()),
+				)
+			case *v1.Content_Image:
+				m.Content.OfArrayOfContentParts = append(
+					m.Content.OfArrayOfContentParts,
+					openai.ImageContentPart(
+						openai.ChatCompletionContentPartImageImageURLParam{
+							URL: convertImageToOpenAIURL(c.Image),
+						},
+					),
+				)
+			default:
+				r.log.Error("unsupported user content", "content", c)
+			}
+		}
+	}
+
+	return append(result, openai.ChatCompletionMessageParamUnion{OfUser: m})
+}
+
+func (r *upstream) convertAssistantMessageToOpenAIChat(
+	message *v1.Message,
+	plainText string,
+	isPlainText bool,
+) []openai.ChatCompletionMessageParamUnion {
+	m := &openai.ChatCompletionAssistantMessageParam{}
+	if message.Name != "" {
+		m.Name = openai.Opt(message.Name)
+	}
+
+	switch {
+	case isPlainText && r.config.PreferStringContentForAssistant:
+		m.Content.OfString = openai.Opt(plainText)
+	case isPlainText && r.config.PreferSinglePartContent:
+		m.Content.OfArrayOfContentParts = append(
+			m.Content.OfArrayOfContentParts,
+			openai.ChatCompletionAssistantMessageParamContentArrayOfContentPartUnion{
+				OfText: &openai.ChatCompletionContentPartTextParam{
+					Text: plainText,
+				},
+			},
+		)
+	default:
+		for _, content := range message.Contents {
+			switch c := content.GetContent().(type) {
+			case *v1.Content_Text:
+				if content.IsReasoning() {
+					continue
+				}
+				m.Content.OfArrayOfContentParts = append(
+					m.Content.OfArrayOfContentParts,
+					openai.ChatCompletionAssistantMessageParamContentArrayOfContentPartUnion{
+						OfText: &openai.ChatCompletionContentPartTextParam{
+							Text: c.Text.GetText(),
+						},
+					},
+				)
+			case *v1.Content_ToolUse:
+				// Tool calls will be processed later
+			case *v1.Content_Opaque:
+				// Opaque content is not supported by OpenAI
+			default:
+				r.log.Error("unsupported assistant content", "content", c)
+			}
+		}
+	}
+
+	for _, content := range message.Contents {
+		c, ok := content.GetContent().(*v1.Content_ToolUse)
+		if !ok {
+			continue
+		}
+		if c.ToolUse.GetType() == v1.ToolType_TOOL_TYPE_CUSTOM ||
+			c.ToolUse.GetType() == v1.ToolType_TOOL_TYPE_BUILTIN {
+			continue
+		}
+		m.ToolCalls = append(m.ToolCalls, openai.ChatCompletionMessageToolCallUnionParam{
+			OfFunction: &openai.ChatCompletionMessageFunctionToolCallParam{
+				ID: c.ToolUse.Id,
+				Function: openai.ChatCompletionMessageFunctionToolCallFunctionParam{
+					Name:      c.ToolUse.Name,
+					Arguments: c.ToolUse.GetTextualInput(),
+				},
+			},
+		})
+	}
+
+	// OpenAI rejects an assistant message with neither content nor tool calls, which is what remains
+	// when every content is reasoning, opaque, or a custom/builtin tool call.
+	if len(message.Contents) > 0 && plainText == "" && len(m.ToolCalls) == 0 {
+		return nil
+	}
+
+	return []openai.ChatCompletionMessageParamUnion{{OfAssistant: m}}
+}
+
+func (r *upstream) convertResponseFromOpenAIChat(
+	req *entity.ChatRequest,
+	openAIResp *openai.ChatCompletion,
+) (resp *entity.ChatResponse) {
 	resp = &entity.ChatResponse{
 		Id:         req.Id,
 		Model:      openAIResp.Model,
@@ -386,7 +426,9 @@ func (r *upstream) convertMessageFromOpenAIChat(openAIMessage *openai.ChatComple
 	return message
 }
 
-func (c *openAIChatStreamClient) convertStreamChunkFromOpenAIChat(chunk *openai.ChatCompletionChunk) []*entity.ChatEvent {
+func (c *openAIChatStreamClient) convertStreamChunkFromOpenAIChat(
+	chunk *openai.ChatCompletionChunk,
+) []*entity.ChatEvent {
 	var events []*entity.ChatEvent
 
 	if !c.messageStarted {
@@ -420,7 +462,10 @@ func (c *openAIChatStreamClient) convertStreamChunkFromOpenAIChat(chunk *openai.
 		for _, toolCall := range msg.Delta.ToolCalls {
 			index := c.openToolBlock(&events, toolCall)
 			if toolCall.Function.Arguments != "" {
-				events = append(events, c.newChatEvent(v1.NewContentDeltaToolInputTextEvent(index, toolCall.Function.Arguments)))
+				events = append(
+					events,
+					c.newChatEvent(v1.NewContentDeltaToolInputTextEvent(index, toolCall.Function.Arguments)),
+				)
 			}
 		}
 
@@ -482,8 +527,11 @@ func (c *openAIChatStreamClient) openTextBlock(events *[]*entity.ChatEvent, phas
 	return index
 }
 
-func (c *openAIChatStreamClient) openToolBlock(events *[]*entity.ChatEvent, toolCall openai.ChatCompletionChunkChoiceDeltaToolCall) uint32 {
-	providerIndex := int64(toolCall.Index)
+func (c *openAIChatStreamClient) openToolBlock(
+	events *[]*entity.ChatEvent,
+	toolCall openai.ChatCompletionChunkChoiceDeltaToolCall,
+) uint32 {
+	providerIndex := toolCall.Index
 	if c.hasOpen && c.openIsTool && c.openToolIndex == providerIndex {
 		return c.openIndex
 	}
@@ -495,7 +543,10 @@ func (c *openAIChatStreamClient) openToolBlock(events *[]*entity.ChatEvent, tool
 	c.openIsTool = true
 	c.openIndex = index
 	c.openToolIndex = providerIndex
-	*events = append(*events, c.newChatEvent(v1.NewContentStartToolUseEvent(index, toolCall.ID, toolCall.Function.Name)))
+	*events = append(
+		*events,
+		c.newChatEvent(v1.NewContentStartToolUseEvent(index, toolCall.ID, toolCall.Function.Name)),
+	)
 	return index
 }
 
@@ -525,10 +576,10 @@ func convertStatisticsFromOpenAIChat(usage *openai.CompletionUsage) *v1.Statisti
 
 	return &v1.Statistics{
 		Usage: &v1.Usage{
-			InputTokens:       uint32(max(usage.PromptTokens, 0)),
-			OutputTokens:      uint32(max(usage.CompletionTokens, 0)),
-			CachedInputTokens: uint32(max(usage.PromptTokensDetails.CachedTokens, 0)),
-			ReasoningTokens:   uint32(max(usage.CompletionTokensDetails.ReasoningTokens, 0)),
+			InputTokens:       util.ClampUint32(usage.PromptTokens),
+			OutputTokens:      util.ClampUint32(usage.CompletionTokens),
+			CachedInputTokens: util.ClampUint32(usage.PromptTokensDetails.CachedTokens),
+			ReasoningTokens:   util.ClampUint32(usage.CompletionTokensDetails.ReasoningTokens),
 		},
 	}
 }

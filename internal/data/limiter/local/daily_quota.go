@@ -55,20 +55,20 @@ type DailyRequestLimiter struct {
 
 // NewDailyRequestLimiter creates a new limiter for RPD.
 // Resets at UTC midnight. If limit is 0 or negative, returns nil (unlimited).
-func NewDailyRequestLimiter(RPDLimit int64) repository.RequestLimiter {
-	return NewDailyRequestLimiterWithTimeZone(RPDLimit, time.UTC)
+func NewDailyRequestLimiter(rpdLimit int64) repository.RequestLimiter {
+	return NewDailyRequestLimiterWithTimeZone(rpdLimit, time.UTC)
 }
 
 // NewDailyRequestLimiterWithTimeZone creates a new limiter for RPD with custom timezone.
 // Resets at midnight in the specified timezone. If limit is 0 or negative, returns nil (unlimited).
-func NewDailyRequestLimiterWithTimeZone(RPDLimit int64, loc *time.Location) repository.RequestLimiter {
-	if RPDLimit <= 0 {
+func NewDailyRequestLimiterWithTimeZone(rpdLimit int64, loc *time.Location) repository.RequestLimiter {
+	if rpdLimit <= 0 {
 		return nil
 	}
 
 	return &DailyRequestLimiter{
 		state: &dailyQuotaState{
-			limit:     RPDLimit,
+			limit:     rpdLimit,
 			used:      0,
 			resetTime: getNextMidnight(loc),
 			location:  loc,
@@ -195,20 +195,20 @@ type DailyTokenLimiter struct {
 
 // NewDailyTokenLimiter creates a new limiter for TPD.
 // Resets at UTC midnight. If limit is 0 or negative, returns nil (unlimited).
-func NewDailyTokenLimiter(TPDLimit int64) repository.TokenLimiter {
-	return NewDailyTokenLimiterWithTimeZone(TPDLimit, time.UTC)
+func NewDailyTokenLimiter(tpdLimit int64) repository.TokenLimiter {
+	return NewDailyTokenLimiterWithTimeZone(tpdLimit, time.UTC)
 }
 
 // NewDailyTokenLimiterWithTimeZone creates a new limiter for TPD with custom timezone.
 // Resets at midnight in the specified timezone. If limit is 0 or negative, returns nil (unlimited).
-func NewDailyTokenLimiterWithTimeZone(TPDLimit int64, loc *time.Location) repository.TokenLimiter {
-	if TPDLimit <= 0 {
+func NewDailyTokenLimiterWithTimeZone(tpdLimit int64, loc *time.Location) repository.TokenLimiter {
+	if tpdLimit <= 0 {
 		return nil
 	}
 
 	return &DailyTokenLimiter{
 		state: &dailyQuotaState{
-			limit:     TPDLimit,
+			limit:     tpdLimit,
 			used:      0,
 			resetTime: getNextMidnight(loc),
 			location:  loc,
@@ -353,7 +353,9 @@ func (r *dailyTokenReservation) CompleteWithActual(actualTokens int64) {
 	r.released = true
 }
 
-var _ repository.RequestLimiter = (*DailyRequestLimiter)(nil)
-var _ repository.Reservation = (*dailyRequestReservation)(nil)
-var _ repository.TokenLimiter = (*DailyTokenLimiter)(nil)
-var _ repository.TokenReservation = (*dailyTokenReservation)(nil)
+var (
+	_ repository.RequestLimiter   = (*DailyRequestLimiter)(nil)
+	_ repository.Reservation      = (*dailyRequestReservation)(nil)
+	_ repository.TokenLimiter     = (*DailyTokenLimiter)(nil)
+	_ repository.TokenReservation = (*dailyTokenReservation)(nil)
+)

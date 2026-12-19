@@ -16,6 +16,7 @@ package neurouter
 
 import (
 	"context"
+	"errors"
 	"io"
 	"iter"
 	"log/slog"
@@ -37,7 +38,10 @@ type upstream struct {
 	log             *slog.Logger
 }
 
-func NewNeurouterFactory(tracerProvider trace.TracerProvider, logger *slog.Logger) repository.UpstreamFactory[conf.NeurouterConfig] {
+func NewNeurouterFactory(
+	tracerProvider trace.TracerProvider,
+	logger *slog.Logger,
+) repository.UpstreamFactory[conf.NeurouterConfig] {
 	return func(config *conf.NeurouterConfig) (repository.Repo, error) {
 		return newNeurouterUpstream(config, tracerProvider, logger)
 	}
@@ -80,7 +84,7 @@ func (c *neurouterChatStreamClient) AsSeq() iter.Seq2[*entity.ChatEvent, error] 
 		for {
 			event, err := c.stream.Recv()
 			if err != nil {
-				if err == io.EOF {
+				if errors.Is(err, io.EOF) {
 					return
 				}
 				yield(nil, err)

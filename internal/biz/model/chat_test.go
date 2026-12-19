@@ -14,7 +14,6 @@ import (
 	"github.com/neuraxes/neurouter/internal/biz/entity"
 	"github.com/neuraxes/neurouter/internal/biz/repository"
 	"github.com/neuraxes/neurouter/internal/conf"
-	"github.com/neuraxes/neurouter/internal/data/limiter/local"
 )
 
 func TestEstimateTokens(t *testing.T) {
@@ -173,7 +172,7 @@ func TestChatModel_ChatRepo(t *testing.T) {
 func TestChatModel_RecordUsage(t *testing.T) {
 	Convey("Test chatModel RecordUsage", t, func() {
 		Convey("with nil stats should complete with estimated tokens", func() {
-			concurrency := local.NewConcurrencyLimiter(1)
+			concurrency := newFakeRequestLimiter(1)
 			r, _ := concurrency.Reserve()
 
 			m := &chatModel{
@@ -195,7 +194,7 @@ func TestChatModel_RecordUsage(t *testing.T) {
 		})
 
 		Convey("with nil usage should complete with estimated tokens", func() {
-			concurrency := local.NewConcurrencyLimiter(1)
+			concurrency := newFakeRequestLimiter(1)
 			r, _ := concurrency.Reserve()
 
 			m := &chatModel{
@@ -217,7 +216,7 @@ func TestChatModel_RecordUsage(t *testing.T) {
 		})
 
 		Convey("should complete reservations when usage is recorded", func() {
-			concurrency := local.NewConcurrencyLimiter(1)
+			concurrency := newFakeRequestLimiter(1)
 			r, _ := concurrency.Reserve()
 
 			m := &chatModel{
@@ -244,7 +243,7 @@ func TestChatModel_RecordUsage(t *testing.T) {
 		})
 
 		Convey("should complete token reservations with actual usage", func() {
-			tpmLimiter := local.NewDailyTokenLimiter(10000)
+			tpmLimiter := newFakeTokenLimiter(10000)
 			r, _ := tpmLimiter.Reserve(500)
 
 			m := &chatModel{
@@ -267,14 +266,13 @@ func TestChatModel_RecordUsage(t *testing.T) {
 			So(m.reservations.tokenReservations, ShouldBeNil)
 			So(tpmLimiter.Probe(9700), ShouldEqual, time.Duration(0))
 		})
-
 	})
 }
 
 func TestChatModel_Close(t *testing.T) {
 	Convey("Test chatModel Close", t, func() {
 		Convey("should cancel all unreleased reservations", func() {
-			concurrency := local.NewConcurrencyLimiter(1)
+			concurrency := newFakeRequestLimiter(1)
 			r, _ := concurrency.Reserve()
 
 			m := &chatModel{
@@ -291,7 +289,7 @@ func TestChatModel_Close(t *testing.T) {
 		})
 
 		Convey("should be safe to call after RecordUsage", func() {
-			concurrency := local.NewConcurrencyLimiter(1)
+			concurrency := newFakeRequestLimiter(1)
 			r, _ := concurrency.Reserve()
 
 			m := &chatModel{
@@ -328,7 +326,7 @@ func TestChatModel_Close(t *testing.T) {
 	})
 }
 
-func makeModel(id string, upstreamID string, capabilities []conf.Capability) *model {
+func makeModel(id, upstreamID string, capabilities []conf.Capability) *model {
 	return &model{
 		config: &conf.Model{
 			Id:           id,
@@ -435,7 +433,7 @@ func TestElectForChat(t *testing.T) {
 		})
 
 		Convey("should respect limiter during election", func() {
-			concurrency := local.NewConcurrencyLimiter(1)
+			concurrency := newFakeRequestLimiter(1)
 			m := makeModel("gpt-4", "gpt-4", []conf.Capability{conf.Capability_CAPABILITY_CHAT})
 			m.upstreamLimiters = &limiterGroup{
 				requestLimiters: []repository.RequestLimiter{concurrency},
@@ -469,7 +467,7 @@ func TestElectForChat(t *testing.T) {
 		})
 
 		Convey("should timeout when concurrency exhausted with deadline", func() {
-			concurrency := local.NewConcurrencyLimiter(1)
+			concurrency := newFakeRequestLimiter(1)
 			m := makeModel("gpt-4", "gpt-4", []conf.Capability{conf.Capability_CAPABILITY_CHAT})
 			m.upstreamLimiters = &limiterGroup{
 				requestLimiters: []repository.RequestLimiter{concurrency},

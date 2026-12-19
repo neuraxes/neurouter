@@ -38,7 +38,7 @@ func NewInstrumentedClient(
 	tracerProvider trace.TracerProvider,
 	loggerProvider log.LoggerProvider,
 ) *http.Client {
-	var base http.RoundTripper = http.DefaultTransport
+	base := http.DefaultTransport
 
 	if loggerProvider != nil {
 		base = &recordingTransport{

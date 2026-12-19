@@ -26,7 +26,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
-	"github.com/neuraxes/neurouter/internal/data/upstream/openai/mock"
+	"github.com/neuraxes/neurouter/internal/mock/openai"
 )
 
 type responsesTestChatServer struct {
@@ -53,7 +53,12 @@ func TestHandleResponses(t *testing.T) {
 				return mock.ResponsesText.ChatResponse, nil
 			},
 		}}
-		req, err := http.NewRequest(http.MethodPost, "/v1/responses", bytes.NewReader(mock.ResponsesText.Request))
+		req, err := http.NewRequestWithContext(
+			context.Background(),
+			http.MethodPost,
+			"/v1/responses",
+			bytes.NewReader(mock.ResponsesText.Request),
+		)
 		So(err, ShouldBeNil)
 
 		httpCtx := newResponsesTestHTTPContext(req)
@@ -91,7 +96,12 @@ func TestHandleResponses(t *testing.T) {
 				return nil
 			},
 		}}
-		req, err := http.NewRequest(http.MethodPost, "/v1/responses", bytes.NewReader(requestBody))
+		req, err := http.NewRequestWithContext(
+			context.Background(),
+			http.MethodPost,
+			"/v1/responses",
+			bytes.NewReader(requestBody),
+		)
 		So(err, ShouldBeNil)
 
 		httpCtx := newResponsesTestHTTPContext(req)
@@ -109,13 +119,20 @@ func TestHandleResponses(t *testing.T) {
 		requestBody := []byte(`{"model":"gpt-5","input":"hello","stream":true}`)
 		server := &Server{chatSvc: &responsesTestChatServer{
 			chatStreamFunc: func(_ *v1.ChatRequest, stream v1.Chat_ChatStreamServer) error {
-				if err := stream.Send(v1.NewChatEvent("request-1", v1.NewMessageStartEvent("resp-1", "gpt-5"))); err != nil {
+				if err := stream.Send(
+					v1.NewChatEvent("request-1", v1.NewMessageStartEvent("resp-1", "gpt-5")),
+				); err != nil {
 					return err
 				}
-				return errors.New("responses stream error rate_limit_exceeded: Exceeded token rate limit.")
+				return errors.New("responses stream error rate_limit_exceeded: Exceeded token rate limit")
 			},
 		}}
-		req, err := http.NewRequest(http.MethodPost, "/v1/responses", bytes.NewReader(requestBody))
+		req, err := http.NewRequestWithContext(
+			context.Background(),
+			http.MethodPost,
+			"/v1/responses",
+			bytes.NewReader(requestBody),
+		)
 		So(err, ShouldBeNil)
 
 		httpCtx := newResponsesTestHTTPContext(req)
@@ -131,7 +148,7 @@ func TestHandleResponses(t *testing.T) {
 			So(terminal["status"], ShouldEqual, "failed")
 			errObj := terminal["error"].(map[string]any)
 			So(errObj["code"], ShouldEqual, "server_error")
-			So(errObj["message"], ShouldEqual, "responses stream error rate_limit_exceeded: Exceeded token rate limit.")
+			So(errObj["message"], ShouldEqual, "responses stream error rate_limit_exceeded: Exceeded token rate limit")
 		})
 	})
 }

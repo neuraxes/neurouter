@@ -65,19 +65,19 @@ func (s *messageStreamServer) sendJSONEvent(event string, v any) (err error) {
 func (s *messageStreamServer) Send(event *v1.ChatEvent) error {
 	switch e := event.Event.(type) {
 	case *v1.ChatEvent_MessageStart:
-		s.startMessage(e.MessageStart, event.Usage)
+		return s.startMessage(e.MessageStart, event.Usage)
 
 	case *v1.ChatEvent_ContentStart:
-		s.startContentBlock(e.ContentStart)
+		return s.startContentBlock(e.ContentStart)
 
 	case *v1.ChatEvent_ContentDelta:
-		s.deltaContentBlock(e.ContentDelta)
+		return s.deltaContentBlock(e.ContentDelta)
 
 	case *v1.ChatEvent_ContentStop:
-		s.sendContentBlockStopEvent(int64(e.ContentStop.GetIndex()))
+		return s.sendContentBlockStopEvent(e.ContentStop.GetIndex())
 
 	case *v1.ChatEvent_ContentSnapshot:
-		s.snapshotContentBlock(e.ContentSnapshot)
+		return s.snapshotContentBlock(e.ContentSnapshot)
 
 	case *v1.ChatEvent_MessageStop:
 		var usage anthropic.MessageDeltaUsage
@@ -95,17 +95,17 @@ func (s *messageStreamServer) Send(event *v1.ChatEvent) error {
 			},
 			Usage: usage,
 		}
-		s.sendJSONEvent("message_delta", deltaEvent)
+		return s.sendJSONEvent("message_delta", deltaEvent)
 	}
 
 	return nil
 }
 
-func (s *messageStreamServer) startMessage(start *v1.MessageStart, usage *v1.Usage) {
+func (s *messageStreamServer) startMessage(start *v1.MessageStart, usage *v1.Usage) error {
 	event := anthropic.MessageStartEvent{
 		Message: anthropic.Message{
 			ID:      start.GetId(),
-			Model:   anthropic.Model(start.GetModel()),
+			Model:   start.GetModel(),
 			Role:    "assistant",
 			Content: []anthropic.ContentBlockUnion{},
 		},
@@ -113,10 +113,10 @@ func (s *messageStreamServer) startMessage(start *v1.MessageStart, usage *v1.Usa
 	if usage != nil {
 		event.Message.Usage = convertUsageToAnthropic(usage)
 	}
-	s.sendJSONEvent("message_start", event)
+	return s.sendJSONEvent("message_start", event)
 }
 
-func (s *messageStreamServer) startContentBlock(start *v1.ContentStart) {
+func (s *messageStreamServer) startContentBlock(start *v1.ContentStart) error {
 	if s.blockPhases == nil {
 		s.blockPhases = map[uint32]v1.ContentPhase{}
 	}
@@ -135,13 +135,13 @@ func (s *messageStreamServer) startContentBlock(start *v1.ContentStart) {
 		contentBlock.ID = c.ToolUse.GetId()
 		contentBlock.Name = c.ToolUse.GetName()
 	}
-	s.sendJSONEvent("content_block_start", anthropic.ContentBlockStartEvent{
+	return s.sendJSONEvent("content_block_start", anthropic.ContentBlockStartEvent{
 		Index:        int64(start.GetIndex()),
 		ContentBlock: contentBlock,
 	})
 }
 
-func (s *messageStreamServer) deltaContentBlock(delta *v1.ContentDelta) {
+func (s *messageStreamServer) deltaContentBlock(delta *v1.ContentDelta) error {
 	index := int64(delta.GetIndex())
 
 	switch d := delta.Delta.(type) {
@@ -154,12 +154,12 @@ func (s *messageStreamServer) deltaContentBlock(delta *v1.ContentDelta) {
 			deltaUnion.Type = "text_delta"
 			deltaUnion.Text = d.Text
 		}
-		s.sendJSONEvent("content_block_delta", anthropic.ContentBlockDeltaEvent{
+		return s.sendJSONEvent("content_block_delta", anthropic.ContentBlockDeltaEvent{
 			Index: index,
 			Delta: deltaUnion,
 		})
 	case *v1.ContentDelta_Signature:
-		s.sendJSONEvent("content_block_delta", anthropic.ContentBlockDeltaEvent{
+		return s.sendJSONEvent("content_block_delta", anthropic.ContentBlockDeltaEvent{
 			Index: index,
 			Delta: anthropic.RawContentBlockDeltaUnion{
 				Type:      "signature_delta",
@@ -167,7 +167,7 @@ func (s *messageStreamServer) deltaContentBlock(delta *v1.ContentDelta) {
 			},
 		})
 	case *v1.ContentDelta_ToolInputText:
-		s.sendJSONEvent("content_block_delta", anthropic.ContentBlockDeltaEvent{
+		return s.sendJSONEvent("content_block_delta", anthropic.ContentBlockDeltaEvent{
 			Index: index,
 			Delta: anthropic.RawContentBlockDeltaUnion{
 				Type:        "input_json_delta",
@@ -175,38 +175,41 @@ func (s *messageStreamServer) deltaContentBlock(delta *v1.ContentDelta) {
 			},
 		})
 	}
+	return nil
 }
 
-func (s *messageStreamServer) snapshotContentBlock(content *v1.Content) {
-	index := int64(content.GetIndex())
+func (s *messageStreamServer) snapshotContentBlock(content *v1.Content) error {
+	index := content.GetIndex()
 
 	switch c := content.Content.(type) {
 	case *v1.Content_Opaque:
-		s.sendJSONEvent("content_block_start", anthropic.ContentBlockStartEvent{
-			Index: index,
+		if err := s.sendJSONEvent("content_block_start", anthropic.ContentBlockStartEvent{
+			Index: int64(index),
 			ContentBlock: anthropic.ContentBlockStartEventContentBlockUnion{
 				Type: "redacted_thinking",
 				Data: c.Opaque,
 			},
-		})
+		}); err != nil {
+			return err
+		}
 	default:
-		return
+		return nil
 	}
 
-	s.sendContentBlockStopEvent(index)
+	return s.sendContentBlockStopEvent(index)
 }
 
-func (s *messageStreamServer) sendContentBlockStopEvent(index int64) {
+func (s *messageStreamServer) sendContentBlockStopEvent(index uint32) error {
 	if s.blockPhases != nil {
-		delete(s.blockPhases, uint32(index))
+		delete(s.blockPhases, index)
 	}
 	event := anthropic.ContentBlockStopEvent{
-		Index: index,
+		Index: int64(index),
 	}
-	s.sendJSONEvent("content_block_stop", event)
+	return s.sendJSONEvent("content_block_stop", event)
 }
 
-func (s *messageStreamServer) sendMessageStopEvent() {
+func (s *messageStreamServer) sendMessageStopEvent() error {
 	event := anthropic.MessageStopEvent{}
-	s.sendJSONEvent("message_stop", event)
+	return s.sendJSONEvent("message_stop", event)
 }

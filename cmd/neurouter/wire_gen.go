@@ -14,6 +14,7 @@ import (
 	"github.com/neuraxes/neurouter/internal/biz/model"
 	"github.com/neuraxes/neurouter/internal/biz/observability"
 	"github.com/neuraxes/neurouter/internal/conf"
+	"github.com/neuraxes/neurouter/internal/data/limiter/local"
 	"github.com/neuraxes/neurouter/internal/data/telemetry"
 	"github.com/neuraxes/neurouter/internal/data/upstream/anthropic"
 	"github.com/neuraxes/neurouter/internal/data/upstream/google"
@@ -32,6 +33,7 @@ import (
 
 // wireApp init kratos application.
 func wireApp(configConfig config.Config, confServer *conf.Server, data *conf.Data, logger *slog.Logger) (*kratos.App, func(), error) {
+	limiterFactory := local.NewFactory()
 	resource, err := telemetry.NewResource()
 	if err != nil {
 		return nil, nil, err
@@ -49,7 +51,7 @@ func wireApp(configConfig config.Config, confServer *conf.Server, data *conf.Dat
 	repositoryUpstreamFactory := google.NewGoogleFactory(loggerProvider, tracerProvider, logger)
 	upstreamFactory2 := neurouter.NewNeurouterFactory(tracerProvider, logger)
 	upstreamFactory3 := openai.NewOpenAIFactory(loggerProvider, tracerProvider, logger)
-	useCaseImpl := model.NewModelUseCase(configConfig, upstreamFactory, repositoryUpstreamFactory, upstreamFactory2, upstreamFactory3, logger)
+	useCaseImpl := model.NewModelUseCase(configConfig, limiterFactory, upstreamFactory, repositoryUpstreamFactory, upstreamFactory2, upstreamFactory3, logger)
 	meterProvider, cleanup3, err := telemetry.NewMeterProvider(data, resource)
 	if err != nil {
 		cleanup2()

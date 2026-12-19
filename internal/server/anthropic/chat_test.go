@@ -28,7 +28,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
-	"github.com/neuraxes/neurouter/internal/data/upstream/anthropic/mock"
+	"github.com/neuraxes/neurouter/internal/mock/anthropic"
 )
 
 type mockChatServer struct {
@@ -115,14 +115,19 @@ func TestChat(t *testing.T) {
 			Convey("When handling the "+fixture.Name+" non-stream request", func() {
 				srv := &Server{
 					chatSvc: &mockChatServer{
-						chatFunc: func(ctx context.Context, req *v1.ChatRequest) (*v1.ChatResponse, error) {
+						chatFunc: func(_ context.Context, req *v1.ChatRequest) (*v1.ChatResponse, error) {
 							assertChatRequestEquality(req, fixture.ChatRequest)
 							return fixture.ChatResponse, nil
 						},
 					},
 				}
 
-				req, err := http.NewRequest(http.MethodPost, "/v1/messages", bytes.NewReader(fixture.Request))
+				req, err := http.NewRequestWithContext(
+					context.Background(),
+					http.MethodPost,
+					"/v1/messages",
+					bytes.NewReader(fixture.Request),
+				)
 				So(err, ShouldBeNil)
 				ctx := newMockHTTPContext(req)
 
@@ -189,7 +194,12 @@ func TestChatStream(t *testing.T) {
 					},
 				}
 
-				req, err := http.NewRequest(http.MethodPost, "/v1/messages", bytes.NewReader(fixture.Request))
+				req, err := http.NewRequestWithContext(
+					context.Background(),
+					http.MethodPost,
+					"/v1/messages",
+					bytes.NewReader(fixture.Request),
+				)
 				So(err, ShouldBeNil)
 				req.Header.Set("Accept", "text/event-stream")
 				ctx := newMockHTTPContext(req)

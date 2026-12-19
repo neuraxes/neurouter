@@ -21,8 +21,9 @@ import (
 	"strings"
 	"text/template"
 
-	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
 	"google.golang.org/protobuf/types/known/structpb"
+
+	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
 )
 
 const chatPrettyPrintTmpl = `
@@ -144,20 +145,20 @@ func formatContent(content *v1.Content) string {
 			sb.WriteString("</content_image_url>")
 		case *v1.Image_Data:
 			sb.WriteString("<content_image_data>")
-			sb.WriteString(fmt.Sprintf("%d bytes", len(src.Data)))
+			fmt.Fprintf(&sb, "%d bytes", len(src.Data))
 			sb.WriteString("</content_image_data>")
 		case *v1.Image_Base64:
 			sb.WriteString("<content_image_base64>")
-			sb.WriteString(fmt.Sprintf("%d chars", len(src.Base64)))
+			fmt.Fprintf(&sb, "%d chars", len(src.Base64))
 			sb.WriteString("</content_image_base64>")
 		}
 	case *v1.Content_ToolUse:
-		sb.WriteString(fmt.Sprintf(`<content_tool_use id="%s" name="%s">`, c.ToolUse.Id, c.ToolUse.Name))
+		fmt.Fprintf(&sb, `<content_tool_use id="%s" name="%s">`, c.ToolUse.Id, c.ToolUse.Name)
 		sb.WriteString("\n")
 		sb.WriteString(c.ToolUse.GetTextualInput())
 		sb.WriteString("\n</content_tool_use>")
 	case *v1.Content_ToolResult:
-		sb.WriteString(fmt.Sprintf(`<content_tool_result id="%s">`, c.ToolResult.Id))
+		fmt.Fprintf(&sb, `<content_tool_result id="%s">`, c.ToolResult.Id)
 		for _, output := range c.ToolResult.Outputs {
 			switch o := output.Output.(type) {
 			case *v1.ToolResult_Output_Text:
@@ -172,11 +173,11 @@ func formatContent(content *v1.Content) string {
 					sb.WriteString("</tool_output_image_url>")
 				case *v1.Image_Data:
 					sb.WriteString("\n<tool_output_image_data>")
-					sb.WriteString(fmt.Sprintf("%d bytes", len(src.Data)))
+					fmt.Fprintf(&sb, "%d bytes", len(src.Data))
 					sb.WriteString("</tool_output_image_data>")
 				case *v1.Image_Base64:
 					sb.WriteString("\n<tool_output_image_base64>")
-					sb.WriteString(fmt.Sprintf("%d chars", len(src.Base64)))
+					fmt.Fprintf(&sb, "%d chars", len(src.Base64))
 					sb.WriteString("</tool_output_image_base64>")
 				}
 			}

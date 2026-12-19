@@ -45,10 +45,9 @@ func TestNewAnthropicUpstream(t *testing.T) {
 		}
 
 		Convey("When newAnthropicUpstream is called", func() {
-			repo, err := newAnthropicUpstreamWithClient(config, nil, slog.Default())
+			repo := newAnthropicUpstreamWithClient(config, nil, slog.Default())
 
 			Convey("Then it should return a new upstream and no error", func() {
-				So(err, ShouldBeNil)
 				So(repo, ShouldNotBeNil)
 				upstream, ok := repo.(*upstream)
 				So(ok, ShouldBeTrue)
@@ -60,10 +59,9 @@ func TestNewAnthropicUpstream(t *testing.T) {
 
 		Convey("When newAnthropicUpstreamWithClient is called", func() {
 			mockClient := &mockHTTPClient{}
-			repo, err := newAnthropicUpstreamWithClient(config, mockClient, slog.Default())
+			repo := newAnthropicUpstreamWithClient(config, mockClient, slog.Default())
 
 			Convey("Then it should return a new upstream with the custom client", func() {
-				So(err, ShouldBeNil)
 				So(repo, ShouldNotBeNil)
 				upstream, ok := repo.(*upstream)
 				So(ok, ShouldBeTrue)

@@ -27,8 +27,9 @@ import (
 	"github.com/go-kratos/kratos/v3/log"
 	"github.com/go-kratos/kratos/v3/transport/grpc"
 	"github.com/go-kratos/kratos/v3/transport/http"
-	"github.com/neuraxes/neurouter/internal/conf"
 	_ "go.uber.org/automaxprocs"
+
+	"github.com/neuraxes/neurouter/internal/conf"
 )
 
 // go build -ldflags "-X main.Version=x.y.z"

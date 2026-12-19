@@ -40,7 +40,7 @@ func (e *FileLogExporter) Export(_ context.Context, records []sdklog.Record) err
 	if e.BaseDir == "" {
 		return nil
 	}
-	err := os.MkdirAll(e.BaseDir, 0o755)
+	err := os.MkdirAll(e.BaseDir, 0o750)
 	if err != nil {
 		return err
 	}
@@ -51,7 +51,7 @@ func (e *FileLogExporter) Export(_ context.Context, records []sdklog.Record) err
 		var raw any
 		if err := json.Unmarshal(body, &raw); err != nil {
 			// For non-JSON events
-			err = os.WriteFile(filepath.Join(e.BaseDir, filename+".txt"), body, 0o644)
+			err = os.WriteFile(filepath.Join(e.BaseDir, filename+".txt"), body, 0o600)
 			if err != nil {
 				return err
 			}
@@ -63,7 +63,7 @@ func (e *FileLogExporter) Export(_ context.Context, records []sdklog.Record) err
 			return err
 		}
 
-		err = os.WriteFile(filepath.Join(e.BaseDir, filename+".json"), append(pretty, '\n'), 0o644)
+		err = os.WriteFile(filepath.Join(e.BaseDir, filename+".json"), append(pretty, '\n'), 0o600)
 		if err != nil {
 			return err
 		}

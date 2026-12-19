@@ -44,19 +44,31 @@ var NonStreamToolResult = &Fixture{
 			{
 				Role: v1.Role_ROLE_SYSTEM,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("You are a conversion-test assistant. Use prior tool results exactly and keep the final answer concise.")},
+					{
+						Content: v1.NewTextContent(
+							"You are a conversion-test assistant. Use prior tool results exactly and keep the final answer concise.",
+						),
+					},
 				},
 			},
 			{
 				Role: v1.Role_ROLE_USER,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("Use the get_weather tool for Shanghai on 2025-11-10. Do not answer from memory. Return no final prose until the tool has been called.")},
+					{
+						Content: v1.NewTextContent(
+							"Use the get_weather tool for Shanghai on 2025-11-10. Do not answer from memory. Return no final prose until the tool has been called.",
+						),
+					},
 				},
 			},
 			{
 				Role: v1.Role_ROLE_MODEL,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("Sure! Let me fetch the weather data for Shanghai on 2025-11-10 right away.")},
+					{
+						Content: v1.NewTextContent(
+							"Sure! Let me fetch the weather data for Shanghai on 2025-11-10 right away.",
+						),
+					},
 					{
 						Content: &v1.Content_ToolUse{
 							ToolUse: &v1.ToolUse{
@@ -80,12 +92,20 @@ var NonStreamToolResult = &Fixture{
 								Type: v1.ToolType_TOOL_TYPE_FUNCTION,
 								Id:   "toolu_01EQKr5bPHvy92UvtzNbXFDu",
 								Outputs: []*v1.ToolResult_Output{
-									{Output: &v1.ToolResult_Output_Text{Text: `{"city":"Shanghai","date":"2025-11-10","condition":"Cloudy","high_c":18,"low_c":11,"precip_mm":2.3,"humidity":0.74}`}},
+									{
+										Output: &v1.ToolResult_Output_Text{
+											Text: `{"city":"Shanghai","date":"2025-11-10","condition":"Cloudy","high_c":18,"low_c":11,"precip_mm":2.3,"humidity":0.74}`,
+										},
+									},
 								},
 							},
 						},
 					},
-					{Content: v1.NewTextContent("Using only the tool result, give the city, date, condition, high and low temperature in Celsius, and precipitation in one sentence. Do not call another tool.")},
+					{
+						Content: v1.NewTextContent(
+							"Using only the tool result, give the city, date, condition, high and low temperature in Celsius, and precipitation in one sentence. Do not call another tool.",
+						),
+					},
 				},
 			},
 		},
@@ -100,7 +120,11 @@ var NonStreamToolResult = &Fixture{
 			Id:   "gen-1782639842-oi4uhCV6FgqoD7s1IGrX",
 			Role: v1.Role_ROLE_MODEL,
 			Contents: []*v1.Content{
-				{Content: v1.NewTextContent("On **2025-11-10**, **Shanghai** experienced **cloudy** conditions with a high of **18°C** and a low of **11°C**, and **2.3 mm** of precipitation.")},
+				{
+					Content: v1.NewTextContent(
+						"On **2025-11-10**, **Shanghai** experienced **cloudy** conditions with a high of **18°C** and a low of **11°C**, and **2.3 mm** of precipitation.",
+					),
+				},
 			},
 		},
 		Statistics: &v1.Statistics{

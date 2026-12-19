@@ -14,12 +14,12 @@ func newTestChatEvent(event v1.ChatEventPayload) *v1.ChatEvent {
 	return v1.NewChatEvent("", event)
 }
 
-func reduceTestChatEvent(r *ChatEventReducer, event v1.ChatEventPayload) {
+func reduceTestChatEvent(r *EventReducer, event v1.ChatEventPayload) {
 	r.Reduce(newTestChatEvent(event))
 }
 
-func newTestChatEventReducer() *ChatEventReducer {
-	return NewChatEventReducer(slog.Default())
+func newTestChatEventReducer() *EventReducer {
+	return NewEventReducer(slog.Default())
 }
 
 func TestChatEventReducer(t *testing.T) {
@@ -162,7 +162,11 @@ func TestChatEventReducer(t *testing.T) {
 
 		Convey("Usage updates by non-zero fields across events", func() {
 			r := newTestChatEventReducer()
-			r.Reduce(&v1.ChatEvent{Usage: &v1.Usage{InputTokens: 100, OutputTokens: 200, CachedInputTokens: 300, ReasoningTokens: 50}})
+			r.Reduce(
+				&v1.ChatEvent{
+					Usage: &v1.Usage{InputTokens: 100, OutputTokens: 200, CachedInputTokens: 300, ReasoningTokens: 50},
+				},
+			)
 			r.Reduce(&v1.ChatEvent{Usage: &v1.Usage{OutputTokens: 300, ReasoningTokens: 70}})
 			r.Reduce(&v1.ChatEvent{Usage: &v1.Usage{InputTokens: 200, CachedInputTokens: 400}})
 

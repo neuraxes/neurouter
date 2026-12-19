@@ -9,62 +9,63 @@ import (
 	. "github.com/smartystreets/goconvey/convey"
 
 	"github.com/neuraxes/neurouter/internal/biz/repository"
-	"github.com/neuraxes/neurouter/internal/data/limiter/local"
 )
 
 func TestNewLimiterGroup(t *testing.T) {
 	Convey("Test newLimiterGroup", t, func() {
+		factory := &fakeLimiterFactory{}
+
 		Convey("all zeros should create empty group", func() {
-			g := newLimiterGroup(0, 0, 0, 0, 0)
+			g := newLimiterGroup(factory, 0, 0, 0, 0, 0)
 			So(g, ShouldNotBeNil)
 			So(g.requestLimiters, ShouldBeEmpty)
 			So(g.tokenLimiters, ShouldBeEmpty)
 		})
 
 		Convey("with concurrency only", func() {
-			g := newLimiterGroup(10, 0, 0, 0, 0)
+			g := newLimiterGroup(factory, 10, 0, 0, 0, 0)
 			So(len(g.requestLimiters), ShouldEqual, 1)
 			So(g.tokenLimiters, ShouldBeEmpty)
 		})
 
 		Convey("with RPM only", func() {
-			g := newLimiterGroup(0, 100, 0, 0, 0)
+			g := newLimiterGroup(factory, 0, 100, 0, 0, 0)
 			So(len(g.requestLimiters), ShouldEqual, 1)
 			So(g.tokenLimiters, ShouldBeEmpty)
 		})
 
 		Convey("with RPD only", func() {
-			g := newLimiterGroup(0, 0, 1000, 0, 0)
+			g := newLimiterGroup(factory, 0, 0, 1000, 0, 0)
 			So(len(g.requestLimiters), ShouldEqual, 1)
 			So(g.tokenLimiters, ShouldBeEmpty)
 		})
 
 		Convey("with TPM only", func() {
-			g := newLimiterGroup(0, 0, 0, 50000, 0)
+			g := newLimiterGroup(factory, 0, 0, 0, 50000, 0)
 			So(g.requestLimiters, ShouldBeEmpty)
 			So(len(g.tokenLimiters), ShouldEqual, 1)
 		})
 
 		Convey("with TPD only", func() {
-			g := newLimiterGroup(0, 0, 0, 0, 500000)
+			g := newLimiterGroup(factory, 0, 0, 0, 0, 500000)
 			So(g.requestLimiters, ShouldBeEmpty)
 			So(len(g.tokenLimiters), ShouldEqual, 1)
 		})
 
 		Convey("with all limits set", func() {
-			g := newLimiterGroup(10, 100, 1000, 50000, 500000)
+			g := newLimiterGroup(factory, 10, 100, 1000, 50000, 500000)
 			So(len(g.requestLimiters), ShouldEqual, 3) // concurrency, RPM, RPD
 			So(len(g.tokenLimiters), ShouldEqual, 2)   // TPM, TPD
 		})
 
 		Convey("with only token limits", func() {
-			g := newLimiterGroup(0, 0, 0, 1000, 10000)
+			g := newLimiterGroup(factory, 0, 0, 0, 1000, 10000)
 			So(g.requestLimiters, ShouldBeEmpty)
 			So(len(g.tokenLimiters), ShouldEqual, 2)
 		})
 
 		Convey("with only request limits", func() {
-			g := newLimiterGroup(5, 60, 500, 0, 0)
+			g := newLimiterGroup(factory, 5, 60, 500, 0, 0)
 			So(len(g.requestLimiters), ShouldEqual, 3)
 			So(g.tokenLimiters, ShouldBeEmpty)
 		})
@@ -86,14 +87,14 @@ func TestLimiterGroup_ProbeDelay(t *testing.T) {
 		Convey("with available request limiter should return 0", func() {
 			g := &limiterGroup{
 				requestLimiters: []repository.RequestLimiter{
-					local.NewConcurrencyLimiter(10),
+					newFakeRequestLimiter(10),
 				},
 			}
 			So(g.probeDelay(0), ShouldEqual, 0)
 		})
 
 		Convey("with exhausted concurrency limiter should return estimated delay", func() {
-			limiter := local.NewConcurrencyLimiter(1)
+			limiter := newFakeRequestLimiter(1)
 			res, err := limiter.Reserve()
 			So(err, ShouldBeNil)
 			defer res.Cancel()
@@ -107,7 +108,7 @@ func TestLimiterGroup_ProbeDelay(t *testing.T) {
 		})
 
 		Convey("with token limiter and zero tokens should skip token probing", func() {
-			limiter := local.NewTPMLimiter(100)
+			limiter := newFakeTokenLimiter(100)
 			res, err := limiter.Reserve(100)
 			So(err, ShouldBeNil)
 			defer res.Cancel()
@@ -121,7 +122,7 @@ func TestLimiterGroup_ProbeDelay(t *testing.T) {
 		Convey("with available token limiter should return 0", func() {
 			g := &limiterGroup{
 				tokenLimiters: []repository.TokenLimiter{
-					local.NewTPMLimiter(1000),
+					newFakeTokenLimiter(1000),
 				},
 			}
 			So(g.probeDelay(100), ShouldEqual, 0)
@@ -130,16 +131,16 @@ func TestLimiterGroup_ProbeDelay(t *testing.T) {
 		Convey("should return max delay across all limiters", func() {
 			g := &limiterGroup{
 				requestLimiters: []repository.RequestLimiter{
-					local.NewConcurrencyLimiter(10),
-					local.NewRPMLimiter(1000),
+					newFakeRequestLimiter(10),
+					newFakeRequestLimiter(1000),
 				},
 			}
 			So(g.probeDelay(0), ShouldEqual, 0)
 		})
 
 		Convey("should return estimated delay if any request limiter has exhausted concurrency", func() {
-			available := local.NewConcurrencyLimiter(10)
-			exhausted := local.NewConcurrencyLimiter(1)
+			available := newFakeRequestLimiter(10)
+			exhausted := newFakeRequestLimiter(1)
 			r, _ := exhausted.Reserve()
 			defer r.Cancel()
 
@@ -154,10 +155,10 @@ func TestLimiterGroup_ProbeDelay(t *testing.T) {
 		Convey("with both request and token limiters available should return 0", func() {
 			g := &limiterGroup{
 				requestLimiters: []repository.RequestLimiter{
-					local.NewConcurrencyLimiter(10),
+					newFakeRequestLimiter(10),
 				},
 				tokenLimiters: []repository.TokenLimiter{
-					local.NewTPMLimiter(10000),
+					newFakeTokenLimiter(10000),
 				},
 			}
 			So(g.probeDelay(100), ShouldEqual, 0)
@@ -173,7 +174,7 @@ func TestReservationSet_MaxDelay(t *testing.T) {
 		})
 
 		Convey("with immediately available reservation should return 0", func() {
-			limiter := local.NewConcurrencyLimiter(1)
+			limiter := newFakeRequestLimiter(1)
 			r, err := limiter.Reserve()
 			So(err, ShouldBeNil)
 
@@ -185,7 +186,7 @@ func TestReservationSet_MaxDelay(t *testing.T) {
 		})
 
 		Convey("with delayed reservation should return positive delay", func() {
-			limiter := local.NewConcurrencyLimiter(1)
+			limiter := newFakeRequestLimiter(1)
 			r1, _ := limiter.Reserve()
 
 			// Second reservation will have estimated delay
@@ -211,7 +212,7 @@ func TestReservationSet_WaitAll(t *testing.T) {
 		})
 
 		Convey("with immediately available reservations should return nil", func() {
-			limiter := local.NewConcurrencyLimiter(5)
+			limiter := newFakeRequestLimiter(5)
 			r, _ := limiter.Reserve()
 			rs := &reservationSet{
 				requestReservations: []repository.Reservation{r},
@@ -222,7 +223,7 @@ func TestReservationSet_WaitAll(t *testing.T) {
 		})
 
 		Convey("should cancel on context cancellation", func() {
-			limiter := local.NewConcurrencyLimiter(1)
+			limiter := newFakeRequestLimiter(1)
 			r1, _ := limiter.Reserve()
 
 			r2, _ := limiter.Reserve()
@@ -244,7 +245,7 @@ func TestReservationSet_WaitAll(t *testing.T) {
 func TestReservationSet_CancelAll(t *testing.T) {
 	Convey("Test reservationSet cancelAll", t, func() {
 		Convey("should release all request reservations", func() {
-			limiter := local.NewConcurrencyLimiter(2)
+			limiter := newFakeRequestLimiter(2)
 			r1, _ := limiter.Reserve()
 			r2, _ := limiter.Reserve()
 
@@ -260,7 +261,7 @@ func TestReservationSet_CancelAll(t *testing.T) {
 		})
 
 		Convey("should release token reservations", func() {
-			limiter := local.NewTPMLimiter(100)
+			limiter := newFakeTokenLimiter(100)
 			r, _ := limiter.Reserve(50)
 
 			rs := &reservationSet{
@@ -272,7 +273,7 @@ func TestReservationSet_CancelAll(t *testing.T) {
 		})
 
 		Convey("should be safe to call multiple times", func() {
-			limiter := local.NewConcurrencyLimiter(1)
+			limiter := newFakeRequestLimiter(1)
 			r, _ := limiter.Reserve()
 			rs := &reservationSet{
 				requestReservations: []repository.Reservation{r},
@@ -287,7 +288,7 @@ func TestReservationSet_CancelAll(t *testing.T) {
 func TestReservationSet_Complete(t *testing.T) {
 	Convey("Test reservationSet complete", t, func() {
 		Convey("should finalize request reservations", func() {
-			limiter := local.NewConcurrencyLimiter(2)
+			limiter := newFakeRequestLimiter(2)
 			r, _ := limiter.Reserve()
 
 			rs := &reservationSet{
@@ -299,7 +300,7 @@ func TestReservationSet_Complete(t *testing.T) {
 		})
 
 		Convey("should finalize token reservations with actual tokens", func() {
-			limiter := local.NewTPMLimiter(1000)
+			limiter := newFakeTokenLimiter(1000)
 			r, _ := limiter.Reserve(500)
 
 			rs := &reservationSet{
@@ -311,10 +312,10 @@ func TestReservationSet_Complete(t *testing.T) {
 		})
 
 		Convey("should finalize both request and token reservations", func() {
-			reqLimiter := local.NewConcurrencyLimiter(1)
+			reqLimiter := newFakeRequestLimiter(1)
 			rReq, _ := reqLimiter.Reserve()
 
-			tokLimiter := local.NewTPMLimiter(10000)
+			tokLimiter := newFakeTokenLimiter(10000)
 			rTok, _ := tokLimiter.Reserve(500)
 
 			rs := &reservationSet{
@@ -344,7 +345,7 @@ func TestProbeModelDelay(t *testing.T) {
 			m := &model{
 				upstreamLimiters: &limiterGroup{
 					requestLimiters: []repository.RequestLimiter{
-						local.NewConcurrencyLimiter(10),
+						newFakeRequestLimiter(10),
 					},
 				},
 				modelLimiters: &limiterGroup{},
@@ -357,7 +358,7 @@ func TestProbeModelDelay(t *testing.T) {
 				upstreamLimiters: &limiterGroup{},
 				modelLimiters: &limiterGroup{
 					requestLimiters: []repository.RequestLimiter{
-						local.NewConcurrencyLimiter(10),
+						newFakeRequestLimiter(10),
 					},
 				},
 			}
@@ -365,14 +366,14 @@ func TestProbeModelDelay(t *testing.T) {
 		})
 
 		Convey("should return max of upstream and model delays", func() {
-			modelConcurrency := local.NewConcurrencyLimiter(1)
+			modelConcurrency := newFakeRequestLimiter(1)
 			r, _ := modelConcurrency.Reserve()
 			defer r.Cancel()
 
 			m := &model{
 				upstreamLimiters: &limiterGroup{
 					requestLimiters: []repository.RequestLimiter{
-						local.NewConcurrencyLimiter(10),
+						newFakeRequestLimiter(10),
 					},
 				},
 				modelLimiters: &limiterGroup{
@@ -385,7 +386,7 @@ func TestProbeModelDelay(t *testing.T) {
 		})
 
 		Convey("with upstream exhausted and model available", func() {
-			upstreamConcurrency := local.NewConcurrencyLimiter(1)
+			upstreamConcurrency := newFakeRequestLimiter(1)
 			r, _ := upstreamConcurrency.Reserve()
 			defer r.Cancel()
 
@@ -395,7 +396,7 @@ func TestProbeModelDelay(t *testing.T) {
 				},
 				modelLimiters: &limiterGroup{
 					requestLimiters: []repository.RequestLimiter{
-						local.NewConcurrencyLimiter(10),
+						newFakeRequestLimiter(10),
 					},
 				},
 			}
@@ -408,7 +409,7 @@ func TestProbeModelDelay(t *testing.T) {
 			m := &model{
 				upstreamLimiters: &limiterGroup{
 					tokenLimiters: []repository.TokenLimiter{
-						local.NewTPMLimiter(10000),
+						newFakeTokenLimiter(10000),
 					},
 				},
 				modelLimiters: &limiterGroup{},
@@ -436,7 +437,7 @@ func TestTryReserveAll(t *testing.T) {
 			m := &model{
 				upstreamLimiters: &limiterGroup{
 					requestLimiters: []repository.RequestLimiter{
-						local.NewConcurrencyLimiter(5),
+						newFakeRequestLimiter(5),
 					},
 				},
 				modelLimiters: &limiterGroup{},
@@ -452,13 +453,13 @@ func TestTryReserveAll(t *testing.T) {
 			m := &model{
 				upstreamLimiters: &limiterGroup{
 					requestLimiters: []repository.RequestLimiter{
-						local.NewConcurrencyLimiter(5),
-						local.NewRPMLimiter(100),
+						newFakeRequestLimiter(5),
+						newFakeRequestLimiter(100),
 					},
 				},
 				modelLimiters: &limiterGroup{
 					requestLimiters: []repository.RequestLimiter{
-						local.NewConcurrencyLimiter(3),
+						newFakeRequestLimiter(3),
 					},
 				},
 			}
@@ -472,7 +473,7 @@ func TestTryReserveAll(t *testing.T) {
 			m := &model{
 				upstreamLimiters: &limiterGroup{
 					tokenLimiters: []repository.TokenLimiter{
-						local.NewTPMLimiter(10000),
+						newFakeTokenLimiter(10000),
 					},
 				},
 				modelLimiters: &limiterGroup{},
@@ -484,7 +485,7 @@ func TestTryReserveAll(t *testing.T) {
 		})
 
 		Convey("with zero estimated tokens should skip token limiters", func() {
-			limiter := local.NewTPMLimiter(1)
+			limiter := newFakeTokenLimiter(1)
 			res, err := limiter.Reserve(1)
 			So(err, ShouldBeNil)
 			defer res.Cancel()
@@ -514,12 +515,12 @@ func TestTryReserveAll(t *testing.T) {
 			m := &model{
 				upstreamLimiters: &limiterGroup{
 					tokenLimiters: []repository.TokenLimiter{
-						local.NewTPMLimiter(50000),
+						newFakeTokenLimiter(50000),
 					},
 				},
 				modelLimiters: &limiterGroup{
 					tokenLimiters: []repository.TokenLimiter{
-						local.NewDailyTokenLimiter(1000000),
+						newFakeTokenLimiter(1000000),
 					},
 				},
 			}

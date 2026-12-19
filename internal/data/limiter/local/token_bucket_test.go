@@ -72,7 +72,9 @@ func TestRPMLimiter_Probe(t *testing.T) {
 
 			// Exhaust tokens
 			for range 60 {
-				limiter.Reserve()
+				if _, err := limiter.Reserve(); err != nil {
+					t.Fatal(err)
+				}
 			}
 
 			// Probe for next request
@@ -114,7 +116,9 @@ func TestRPMLimiter_Reserve(t *testing.T) {
 
 			// Exhaust initial burst
 			for range 60 {
-				limiter.Reserve()
+				if _, err := limiter.Reserve(); err != nil {
+					t.Fatal(err)
+				}
 			}
 
 			// Check initial delay for next request
@@ -146,7 +150,9 @@ func TestRequestReservation_Delay(t *testing.T) {
 
 			// Exhaust burst
 			for range 60 {
-				limiter.Reserve()
+				if _, err := limiter.Reserve(); err != nil {
+					t.Fatal(err)
+				}
 			}
 
 			res, err := limiter.Reserve()
@@ -159,7 +165,9 @@ func TestRequestReservation_Delay(t *testing.T) {
 
 			// Exhaust burst
 			for range 60 {
-				limiter.Reserve()
+				if _, err := limiter.Reserve(); err != nil {
+					t.Fatal(err)
+				}
 			}
 
 			res, _ := limiter.Reserve()
@@ -193,7 +201,9 @@ func TestRequestReservation_Wait(t *testing.T) {
 
 			// Exhaust burst
 			for range 1200 {
-				limiter.Reserve()
+				if _, err := limiter.Reserve(); err != nil {
+					t.Fatal(err)
+				}
 			}
 
 			res, err := limiter.Reserve()
@@ -213,7 +223,9 @@ func TestRequestReservation_Wait(t *testing.T) {
 
 			// Exhaust burst
 			for range 60 {
-				limiter.Reserve()
+				if _, err := limiter.Reserve(); err != nil {
+					t.Fatal(err)
+				}
 			}
 
 			res, err := limiter.Reserve()
@@ -231,7 +243,9 @@ func TestRequestReservation_Wait(t *testing.T) {
 
 			// Exhaust burst
 			for range 60 {
-				limiter.Reserve()
+				if _, err := limiter.Reserve(); err != nil {
+					t.Fatal(err)
+				}
 			}
 
 			res, err := limiter.Reserve()
@@ -383,7 +397,8 @@ func TestTPMLimiter_Probe(t *testing.T) {
 			limiter := NewTPMLimiter(6000) // 100 tokens/second
 
 			// Exhaust tokens
-			limiter.Reserve(6000)
+			_, err := limiter.Reserve(6000)
+			So(err, ShouldBeNil)
 
 			// Probe for 200 tokens should wait ~2 seconds
 			delay := limiter.Probe(200)
@@ -411,7 +426,6 @@ func TestTPMLimiter_Probe(t *testing.T) {
 			So(res, ShouldNotBeNil)
 			So(res.Delay(), ShouldEqual, 0)
 		})
-
 	})
 }
 
@@ -450,7 +464,8 @@ func TestTPMLimiter_Reserve(t *testing.T) {
 			limiter := NewTPMLimiter(6000) // 100 tokens/second
 
 			// Exhaust initial burst
-			limiter.Reserve(6000)
+			_, err := limiter.Reserve(6000)
+			So(err, ShouldBeNil)
 
 			// Check initial delay for next request
 			res1, _ := limiter.Reserve(100)
@@ -501,7 +516,8 @@ func TestTokenReservation_Delay(t *testing.T) {
 			limiter := NewTPMLimiter(1000)
 
 			// Exhaust burst
-			limiter.Reserve(1000)
+			_, err := limiter.Reserve(1000)
+			So(err, ShouldBeNil)
 
 			res, err := limiter.Reserve(100)
 			So(err, ShouldBeNil)
@@ -512,7 +528,8 @@ func TestTokenReservation_Delay(t *testing.T) {
 			limiter := NewTPMLimiter(1000)
 
 			// Exhaust burst
-			limiter.Reserve(1000)
+			_, err := limiter.Reserve(1000)
+			So(err, ShouldBeNil)
 
 			res, _ := limiter.Reserve(100)
 			initialDelay := res.Delay()
@@ -544,7 +561,8 @@ func TestTokenReservation_Wait(t *testing.T) {
 			limiter := NewTPMLimiter(6000) // 100 tokens/second
 
 			// Exhaust burst
-			limiter.Reserve(6000)
+			_, err := limiter.Reserve(6000)
+			So(err, ShouldBeNil)
 
 			res, err := limiter.Reserve(200)
 			So(err, ShouldBeNil)
@@ -562,7 +580,8 @@ func TestTokenReservation_Wait(t *testing.T) {
 			limiter := NewTPMLimiter(1000)
 
 			// Exhaust burst
-			limiter.Reserve(1000)
+			_, err := limiter.Reserve(1000)
+			So(err, ShouldBeNil)
 
 			res, err := limiter.Reserve(100)
 			So(err, ShouldBeNil)
@@ -578,7 +597,8 @@ func TestTokenReservation_Wait(t *testing.T) {
 			limiter := NewTPMLimiter(1000)
 
 			// Exhaust burst
-			limiter.Reserve(1000)
+			_, err := limiter.Reserve(1000)
+			So(err, ShouldBeNil)
 
 			res, err := limiter.Reserve(100)
 			So(err, ShouldBeNil)

@@ -1,0 +1,127 @@
+version: "2"
+
+formatters:
+  enable:
+    - gci
+    - gofumpt
+    - golines
+  settings:
+    gci:
+      sections:
+        - standard
+        - default
+        - localmodule
+    gofumpt:
+      extra:
+        group-params: true
+    golines:
+      max-len: 120
+      shorten-comments: true
+
+linters:
+  enable:
+    # Bug prevention & resource leaks
+    - bodyclose
+    - durationcheck
+    - fatcontext
+    - noctx
+
+    # Error handling
+    - errname
+    - errorlint
+    - nilerr
+    - nilnesserr
+
+    # Security & dependency control
+    - depguard
+    - gosec
+
+    # Code quality, style & conventions
+    - gocritic
+    - gocyclo
+    - misspell
+    - nolintlint
+    - revive
+    - sloglint
+    - unconvert
+    - unparam
+    - whitespace
+
+    # Go modernization & testing
+    - copyloopvar
+    - intrange
+    - modernize
+    - usetesting
+  settings:
+    depguard:
+      rules:
+        server-layer:
+          files:
+            - "**/internal/server/**"
+          deny:
+            - pkg: github.com/neuraxes/neurouter/internal/data
+              desc: server layer wires transport and services, never data directly
+            - pkg: github.com/neuraxes/neurouter/internal/biz
+              desc: server layer must depend on service, never biz directly
+        service-layer:
+          files:
+            - "**/internal/service/**"
+          deny:
+            - pkg: github.com/neuraxes/neurouter/internal/data
+              desc: service layer must not import data; depend on biz instead
+            - pkg: github.com/neuraxes/neurouter/internal/server
+              desc: service layer must not import server
+        biz-layer:
+          files:
+            - "**/internal/biz/**"
+          deny:
+            - pkg: github.com/neuraxes/neurouter/internal/service
+              desc: biz layer must not import service
+            - pkg: github.com/neuraxes/neurouter/internal/server
+              desc: biz layer must not import server
+            - pkg: github.com/neuraxes/neurouter/internal/data
+              desc: biz layer must not import data; declare a repository interface instead
+            - pkg: google.golang.org/grpc
+              desc: domain layer must stay transport-agnostic
+            - pkg: github.com/openai/openai-go/v3
+              desc: upstream provider SDKs must stay inside internal/data or internal/server
+            - pkg: github.com/anthropics/anthropic-sdk-go
+              desc: upstream provider SDKs must stay inside internal/data or internal/server
+            - pkg: google.golang.org/genai
+              desc: upstream provider SDKs must stay inside internal/data or internal/server
+        data-layer:
+          files:
+            - "**/internal/data/**"
+          deny:
+            - pkg: github.com/neuraxes/neurouter/internal/service
+              desc: data layer must not import service
+            - pkg: github.com/neuraxes/neurouter/internal/server
+              desc: data layer must not import server
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+        - shadow
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    revive:
+      enable-default-rules: true
+      rules:
+        - name: dot-imports
+          arguments:
+            - allowed-packages:
+                - github.com/smartystreets/goconvey/convey
+  exclusions:
+    presets:
+      - comments
+      - common-false-positives
+      - std-error-handling
+    rules:
+      - path: _test\.go
+        linters:
+          - gosec
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

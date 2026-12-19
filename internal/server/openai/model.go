@@ -24,7 +24,7 @@ import (
 )
 
 func (s *Server) handleListModels(httpCtx http.Context) error {
-	m := httpCtx.Middleware(func(ctx context.Context, req any) (any, error) {
+	m := httpCtx.Middleware(func(ctx context.Context, _ any) (any, error) {
 		return s.modelSvc.ListModel(ctx, &v1.ListModelRequest{})
 	})
 	r, err := m(httpCtx, nil)

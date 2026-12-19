@@ -30,7 +30,7 @@ import (
 
 func (r *upstream) convertRequestToAnthropic(req *entity.ChatRequest) anthropic.MessageNewParams {
 	params := anthropic.MessageNewParams{
-		Model: anthropic.Model(req.Model),
+		Model: req.Model,
 	}
 
 	r.convertGenerationConfigToAnthropic(req.Config, &params)
@@ -118,11 +118,8 @@ func (r *upstream) convertGenerationConfigToAnthropic(config *v1.GenerationConfi
 	if len(config.StopSequences) > 0 {
 		req.StopSequences = config.StopSequences
 	}
-	switch g := config.Grammar.(type) {
-	case *v1.GenerationConfig_Schema:
-		if g.Schema != nil {
-			req.OutputConfig.Format.Schema = g.Schema.AsMap()
-		}
+	if g, ok := config.Grammar.(*v1.GenerationConfig_Schema); ok && g.Schema != nil {
+		req.OutputConfig.Format.Schema = g.Schema.AsMap()
 	}
 }
 
@@ -176,7 +173,8 @@ func (r *upstream) convertMessageToAnthropic(message *v1.Message) anthropic.Mess
 				))
 			}
 		case *v1.Content_ToolUse:
-			if c.ToolUse.GetType() == v1.ToolType_TOOL_TYPE_CUSTOM || c.ToolUse.GetType() == v1.ToolType_TOOL_TYPE_BUILTIN {
+			if c.ToolUse.GetType() == v1.ToolType_TOOL_TYPE_CUSTOM ||
+				c.ToolUse.GetType() == v1.ToolType_TOOL_TYPE_BUILTIN {
 				continue
 			}
 			textualInput := c.ToolUse.GetTextualInput()
@@ -194,7 +192,8 @@ func (r *upstream) convertMessageToAnthropic(message *v1.Message) anthropic.Mess
 				c.ToolUse.Name,
 			))
 		case *v1.Content_ToolResult:
-			if c.ToolResult.GetType() == v1.ToolType_TOOL_TYPE_CUSTOM || c.ToolResult.GetType() == v1.ToolType_TOOL_TYPE_BUILTIN {
+			if c.ToolResult.GetType() == v1.ToolType_TOOL_TYPE_CUSTOM ||
+				c.ToolResult.GetType() == v1.ToolType_TOOL_TYPE_BUILTIN {
 				continue
 			}
 			var outputs []anthropic.ToolResultBlockParamContentUnion
@@ -255,9 +254,8 @@ func (r *upstream) convertMessageToAnthropic(message *v1.Message) anthropic.Mess
 	}
 	if message.Role == v1.Role_ROLE_USER || message.Role == v1.Role_ROLE_SYSTEM {
 		return anthropic.NewUserMessage(parts...)
-	} else {
-		return anthropic.NewAssistantMessage(parts...)
 	}
+	return anthropic.NewAssistantMessage(parts...)
 }
 
 func convertSchemaToAnthropicToolInputSchema(params *structpb.Struct) (schema anthropic.ToolInputSchemaParam) {
@@ -336,7 +334,9 @@ func convertMessageFromAnthropic(msg *anthropic.Message) *v1.Message {
 	return message
 }
 
-func (c *anthropicChatStreamClient) convertStreamEventFromAnthropic(event *anthropic.MessageStreamEventUnion) []*entity.ChatEvent {
+func (c *anthropicChatStreamClient) convertStreamEventFromAnthropic(
+	event *anthropic.MessageStreamEventUnion,
+) []*entity.ChatEvent {
 	switch event.Type {
 	case "message_start":
 		c.messageID = event.Message.ID
@@ -351,21 +351,28 @@ func (c *anthropicChatStreamClient) convertStreamEventFromAnthropic(event *anthr
 		return []*entity.ChatEvent{chatEvent}
 
 	case "content_block_start":
-		index := uint32(event.Index)
+		index := util.ClampUint32(event.Index)
 		switch event.ContentBlock.Type {
 		case "text":
-			events := []*entity.ChatEvent{c.newChatEvent(v1.NewContentStartTextEvent(index, v1.ContentPhase_CONTENT_PHASE_NORMAL))}
+			events := []*entity.ChatEvent{
+				c.newChatEvent(v1.NewContentStartTextEvent(index, v1.ContentPhase_CONTENT_PHASE_NORMAL)),
+			}
 			if event.ContentBlock.Text != "" {
 				events = append(events, c.newChatEvent(v1.NewContentDeltaTextEvent(index, event.ContentBlock.Text)))
 			}
 			return events
 		case "thinking":
-			events := []*entity.ChatEvent{c.newChatEvent(v1.NewContentStartTextEvent(index, v1.ContentPhase_CONTENT_PHASE_REASONING))}
+			events := []*entity.ChatEvent{
+				c.newChatEvent(v1.NewContentStartTextEvent(index, v1.ContentPhase_CONTENT_PHASE_REASONING)),
+			}
 			if event.ContentBlock.Thinking != "" {
 				events = append(events, c.newChatEvent(v1.NewContentDeltaTextEvent(index, event.ContentBlock.Thinking)))
 			}
 			if event.ContentBlock.Signature != "" {
-				events = append(events, c.newChatEvent(v1.NewContentDeltaSignatureEvent(index, event.ContentBlock.Signature)))
+				events = append(
+					events,
+					c.newChatEvent(v1.NewContentDeltaSignatureEvent(index, event.ContentBlock.Signature)),
+				)
 			}
 			return events
 		case "redacted_thinking":
@@ -379,12 +386,14 @@ func (c *anthropicChatStreamClient) convertStreamEventFromAnthropic(event *anthr
 				Content: &v1.Content_Opaque{Opaque: event.ContentBlock.Data},
 			}))}
 		case "tool_use":
-			return []*entity.ChatEvent{c.newChatEvent(v1.NewContentStartToolUseEvent(index, event.ContentBlock.ID, event.ContentBlock.Name))}
+			return []*entity.ChatEvent{
+				c.newChatEvent(v1.NewContentStartToolUseEvent(index, event.ContentBlock.ID, event.ContentBlock.Name)),
+			}
 		}
 		return nil
 
 	case "content_block_delta":
-		index := uint32(event.Index)
+		index := util.ClampUint32(event.Index)
 		switch event.Delta.Type {
 		case "thinking_delta":
 			return []*entity.ChatEvent{c.newChatEvent(v1.NewContentDeltaTextEvent(index, event.Delta.Thinking))}
@@ -393,12 +402,14 @@ func (c *anthropicChatStreamClient) convertStreamEventFromAnthropic(event *anthr
 		case "text_delta":
 			return []*entity.ChatEvent{c.newChatEvent(v1.NewContentDeltaTextEvent(index, event.Delta.Text))}
 		case "input_json_delta":
-			return []*entity.ChatEvent{c.newChatEvent(v1.NewContentDeltaToolInputTextEvent(index, event.Delta.PartialJSON))}
+			return []*entity.ChatEvent{
+				c.newChatEvent(v1.NewContentDeltaToolInputTextEvent(index, event.Delta.PartialJSON)),
+			}
 		}
 		return nil
 
 	case "content_block_stop":
-		index := uint32(event.Index)
+		index := util.ClampUint32(event.Index)
 		if _, ok := c.pendingSnapshotStops[index]; ok {
 			delete(c.pendingSnapshotStops, index)
 			return nil
@@ -419,10 +430,10 @@ func (c *anthropicChatStreamClient) convertStreamEventFromAnthropic(event *anthr
 			chatEvent = c.newChatEvent(nil)
 		}
 		if hasUsage {
-			cachedInput := uint32(max(event.Usage.CacheReadInputTokens+event.Usage.CacheCreationInputTokens, 0))
+			cachedInput := util.ClampUint32(event.Usage.CacheReadInputTokens + event.Usage.CacheCreationInputTokens)
 			chatEvent.Usage = &v1.Usage{
-				InputTokens:       uint32(max(event.Usage.InputTokens, 0)) + cachedInput,
-				OutputTokens:      uint32(max(event.Usage.OutputTokens, 0)),
+				InputTokens:       util.ClampUint32(event.Usage.InputTokens) + cachedInput,
+				OutputTokens:      util.ClampUint32(event.Usage.OutputTokens),
 				CachedInputTokens: cachedInput,
 			}
 		}
@@ -462,11 +473,11 @@ func convertStatisticsFromAnthropic(usage *anthropic.Usage) *v1.Statistics {
 		return nil
 	}
 
-	cachedInput := uint32(max(usage.CacheReadInputTokens+usage.CacheCreationInputTokens, 0))
+	cachedInput := util.ClampUint32(usage.CacheReadInputTokens + usage.CacheCreationInputTokens)
 	return &v1.Statistics{
 		Usage: &v1.Usage{
-			InputTokens:       uint32(max(usage.InputTokens, 0)) + cachedInput,
-			OutputTokens:      uint32(max(usage.OutputTokens, 0)),
+			InputTokens:       util.ClampUint32(usage.InputTokens) + cachedInput,
+			OutputTokens:      util.ClampUint32(usage.OutputTokens),
 			CachedInputTokens: cachedInput,
 		},
 	}

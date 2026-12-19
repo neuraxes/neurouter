@@ -44,13 +44,21 @@ var NonStreamMaxTokens = &Fixture{
 			{
 				Role: v1.Role_ROLE_SYSTEM,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("You are a conversion-test assistant. Answer in long, detailed prose.")},
+					{
+						Content: v1.NewTextContent(
+							"You are a conversion-test assistant. Answer in long, detailed prose.",
+						),
+					},
 				},
 			},
 			{
 				Role: v1.Role_ROLE_USER,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("Write a detailed 300-word explanation of how an LLM router balances load across multiple upstream providers, covering probing, ranking, reservation, and rate limiting.")},
+					{
+						Content: v1.NewTextContent(
+							"Write a detailed 300-word explanation of how an LLM router balances load across multiple upstream providers, covering probing, ranking, reservation, and rate limiting.",
+						),
+					},
 				},
 			},
 		},

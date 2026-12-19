@@ -70,11 +70,20 @@ func NewContentStartCustomToolUseEvent(index uint32, callID, name string) *ChatE
 	return NewIdentifiedContentStartCustomToolUseEvent("", index, callID, name)
 }
 
-func NewIdentifiedContentStartCustomToolUseEvent(itemID string, index uint32, callID, name string) *ChatEvent_ContentStart {
+func NewIdentifiedContentStartCustomToolUseEvent(
+	itemID string,
+	index uint32,
+	callID, name string,
+) *ChatEvent_ContentStart {
 	return newContentStartToolUseEvent(itemID, index, callID, name, ToolType_TOOL_TYPE_CUSTOM)
 }
 
-func newContentStartToolUseEvent(itemID string, index uint32, callID, name string, toolType ToolType) *ChatEvent_ContentStart {
+func newContentStartToolUseEvent(
+	itemID string,
+	index uint32,
+	callID, name string,
+	toolType ToolType,
+) *ChatEvent_ContentStart {
 	return &ChatEvent_ContentStart{
 		ContentStart: &ContentStart{
 			Id:      itemID,

@@ -48,11 +48,15 @@ func NewAnthropicChatRepoFactory(
 			tracerProvider,
 			loggerProvider,
 		)
-		return newAnthropicUpstreamWithClient(config, client, logger)
+		return newAnthropicUpstreamWithClient(config, client, logger), nil
 	}
 }
 
-func newAnthropicUpstreamWithClient(config *conf.AnthropicConfig, httpClient option.HTTPClient, logger *slog.Logger) (repo repository.ChatRepo, err error) {
+func newAnthropicUpstreamWithClient(
+	config *conf.AnthropicConfig,
+	httpClient option.HTTPClient,
+	logger *slog.Logger,
+) repository.ChatRepo {
 	var options []option.RequestOption
 	if config.ApiKey != "" {
 		options = append(options, option.WithAPIKey(config.ApiKey))
@@ -70,12 +74,11 @@ func newAnthropicUpstreamWithClient(config *conf.AnthropicConfig, httpClient opt
 		options = append(options, option.WithHTTPClient(httpClient))
 	}
 
-	repo = &upstream{
+	return &upstream{
 		config: config,
 		client: new(anthropic.NewClient(options...)),
 		log:    logger,
 	}
-	return
 }
 
 func (r *upstream) Chat(ctx context.Context, req *entity.ChatRequest) (resp *entity.ChatResponse, err error) {
@@ -88,7 +91,7 @@ func (r *upstream) Chat(ctx context.Context, req *entity.ChatRequest) (resp *ent
 
 	resp = &entity.ChatResponse{
 		Id:         req.Id,
-		Model:      string(anthropicResp.Model),
+		Model:      anthropicResp.Model,
 		Message:    convertMessageFromAnthropic(anthropicResp),
 		Statistics: convertStatisticsFromAnthropic(&anthropicResp.Usage),
 		Status:     convertStatusFromAnthropic(anthropicResp.StopReason),

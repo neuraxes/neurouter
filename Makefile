@@ -13,6 +13,7 @@ endif
 init:
 	go install github.com/google/wire/cmd/wire@latest
 	go install github.com/bufbuild/buf/cmd/buf@latest
+	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
 
 .PHONY: config
 # generate internal proto
@@ -39,9 +40,7 @@ generate:
 
 .PHONY: all
 # generate all
-all:
-	$(MAKE) api
-	$(MAKE) config
+all: api config
 	$(MAKE) generate
 
 # show help

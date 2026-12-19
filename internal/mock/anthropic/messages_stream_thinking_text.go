@@ -36,8 +36,18 @@ func streamThinkingTextChatEvents() []*v1.ChatEvent {
 		id.of(v1.NewMessageStartEvent("gen-1782640358-8xpFd0HzF6SZnlURyaC9", "anthropic/claude-4.6-sonnet-20260217")),
 		id.of(v1.NewContentStartTextEvent(0, v1.ContentPhase_CONTENT_PHASE_REASONING)),
 		id.of(v1.NewContentDeltaTextEvent(0, "Let me calculate")),
-		id.of(v1.NewContentDeltaTextEvent(0, " the expected latency for each upstream with one retry on failure.\n\nFor a single attempt:\n- Success on")),
-		id.of(v1.NewContentDeltaTextEvent(0, " first try: latency = L\n- Failure on first try, then retry:\n  - Success on retry: latency = L + L")),
+		id.of(
+			v1.NewContentDeltaTextEvent(
+				0,
+				" the expected latency for each upstream with one retry on failure.\n\nFor a single attempt:\n- Success on",
+			),
+		),
+		id.of(
+			v1.NewContentDeltaTextEvent(
+				0,
+				" first try: latency = L\n- Failure on first try, then retry:\n  - Success on retry: latency = L + L",
+			),
+		),
 		id.of(v1.NewContentDeltaTextEvent(0, " = 2L\n  - Failure on retry: latency = 2L (we stop after one")),
 		id.of(v1.NewContentDeltaTextEvent(0, " retry)\n\nExpected latency = L * (1 - e) + 2L * e = L * (1 +")),
 		id.of(v1.NewContentDeltaTextEvent(0, " e)\n\nWhere e is the error rate and L is latency.\n\nWait, but on")),
@@ -46,18 +56,48 @@ func streamThinkingTextChatEvents() []*v1.ChatEvent {
 		id.of(v1.NewContentDeltaTextEvent(0, "Expected")),
 		id.of(v1.NewContentDeltaTextEvent(0, " latency = L + e * L = L(1 + e)\n\nNow I can plug in the numbers")),
 		id.of(v1.NewContentDeltaTextEvent(0, " for each upstream. Upstream A has 200ms latency with")),
-		id.of(v1.NewContentDeltaTextEvent(0, " 5% error rate, giving 210ms expected latency. Upstream B has 150ms latency with 9")),
-		id.of(v1.NewContentDeltaTextEvent(0, "% error rate, giving 163.5ms expected latency. So B is the better choice despite the")),
+		id.of(
+			v1.NewContentDeltaTextEvent(
+				0,
+				" 5% error rate, giving 210ms expected latency. Upstream B has 150ms latency with 9",
+			),
+		),
+		id.of(
+			v1.NewContentDeltaTextEvent(
+				0,
+				"% error rate, giving 163.5ms expected latency. So B is the better choice despite the",
+			),
+		),
 		id.of(v1.NewContentDeltaTextEvent(0, " higher error rate.")),
 		id.of(v1.NewContentDeltaSignatureEvent(0, streamThinkingTextSignature)),
 		id.of(v1.NewContentStopEvent(0)),
 		id.of(v1.NewContentStartTextEvent(1, v1.ContentPhase_CONTENT_PHASE_NORMAL)),
 		id.of(v1.NewContentDeltaTextEvent(1, "## Reasoning\n\nWith")),
-		id.of(v1.NewContentDeltaTextEvent(1, " one retry on failure, expected latency = L × (1 + e), since a failed attempt still cons")),
-		id.of(v1.NewContentDeltaTextEvent(1, "umes full latency before the retry.\n\n- **A:** 200 × (1 + 0.05) = **210 ms**\n- **B")),
-		id.of(v1.NewContentDeltaTextEvent(1, ":** 150 × (1 + 0.09) = **163.5 ms**\n\nDespite B's higher error rate, its lower base latency domin")),
+		id.of(
+			v1.NewContentDeltaTextEvent(
+				1,
+				" one retry on failure, expected latency = L × (1 + e), since a failed attempt still cons",
+			),
+		),
+		id.of(
+			v1.NewContentDeltaTextEvent(
+				1,
+				"umes full latency before the retry.\n\n- **A:** 200 × (1 + 0.05) = **210 ms**\n- **B",
+			),
+		),
+		id.of(
+			v1.NewContentDeltaTextEvent(
+				1,
+				":** 150 × (1 + 0.09) = **163.5 ms**\n\nDespite B's higher error rate, its lower base latency domin",
+			),
+		),
 		id.of(v1.NewContentDeltaTextEvent(1, "ates; the retry penalty (9% × 150 ms = 13.5 ms) is smaller")),
-		id.of(v1.NewContentDeltaTextEvent(1, " than A's retry penalty (5% × 200 ms = 10 ms) in absolute terms, but B's base")),
+		id.of(
+			v1.NewContentDeltaTextEvent(
+				1,
+				" than A's retry penalty (5% × 200 ms = 10 ms) in absolute terms, but B's base",
+			),
+		),
 		id.of(v1.NewContentDeltaTextEvent(1, " is so much faster that it wins comfortably.\n\n**Pick B**,")),
 		id.of(v1.NewContentDeltaTextEvent(1, " as its expected latency of ~163.5 ms is well below A's ~")),
 		id.of(v1.NewContentDeltaTextEvent(1, "210 ms when accounting for one retry on failure.")),
@@ -92,13 +132,21 @@ var StreamThinkingText = &Fixture{
 			{
 				Role: v1.Role_ROLE_SYSTEM,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("You are a conversion-test assistant. Think briefly, then give a short final answer.")},
+					{
+						Content: v1.NewTextContent(
+							"You are a conversion-test assistant. Think briefly, then give a short final answer.",
+						),
+					},
 				},
 			},
 			{
 				Role: v1.Role_ROLE_USER,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("Two upstreams are available. A: 200 ms latency, 5% error rate. B: 150 ms latency, 9% error rate. Assuming one retry on failure, briefly reason which has the lower expected latency, then give your answer in a single sentence starting with 'Pick'.")},
+					{
+						Content: v1.NewTextContent(
+							"Two upstreams are available. A: 200 ms latency, 5% error rate. B: 150 ms latency, 9% error rate. Assuming one retry on failure, briefly reason which has the lower expected latency, then give your answer in a single sentence starting with 'Pick'.",
+						),
+					},
 				},
 			},
 		},

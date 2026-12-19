@@ -1,6 +1,9 @@
 # Neurouter
 
-Neurouter is a powerful LLM router that provides a unified interface for multiple Large Language Model providers. It acts as a proxy service that routes requests to various AI model providers while presenting multiple compatible API interfaces to clients.
+Neurouter is a powerful LLM router that provides a unified interface for
+multiple Large Language Model providers. It acts as a proxy service that routes
+requests to various AI model providers while presenting multiple compatible API
+interfaces to clients.
 
 ```mermaid
 graph LR
@@ -72,7 +75,7 @@ graph LR
 
 ### Prerequisites
 
-- Go 1.26.0 or later
+- Go 1.27+
 - Docker (optional)
 
 ### Building from Source
@@ -99,7 +102,8 @@ docker run -d \
   ghcr.io/neuraxes/neurouter:latest
 ```
 
-The server configuration (`config.yaml`) is baked into the image. Mount your own `upstream.yaml` to configure providers.
+The server configuration (`config.yaml`) is baked into the image. Mount your own
+`upstream.yaml` to configure providers.
 
 #### Building from Dockerfile
 
@@ -121,7 +125,8 @@ docker run -d \
 
 ## Configuration
 
-Neurouter loads all YAML files from the config directory (`-conf configs/`). Configuration is typically split into two files:
+Neurouter loads all YAML files from the config directory (`-conf configs/`).
+Configuration is typically split into two files:
 
 ### Server Configuration (`configs/config.yaml`)
 
@@ -129,7 +134,7 @@ Neurouter loads all YAML files from the config directory (`-conf configs/`). Con
 server:
   http:
     addr: "${HTTP_ADDR:0.0.0.0:8000}"
-    timeout: "${HTTP_TIMEOUT:600s}"
+    timeout: "${HTTP_TIMEOUT:1800s}"
     cors:
       allowed_origins: ["*"]
       allowed_methods: ["GET", "POST"]
@@ -137,7 +142,7 @@ server:
     grpc_web: true # gRPC-Web bridge on HTTP port (default: true)
   grpc:
     addr: "${GRPC_ADDR:0.0.0.0:9000}"
-    timeout: "${GRPC_TIMEOUT:600s}"
+    timeout: "${GRPC_TIMEOUT:1800s}"
 data:
   enable_otel_events: ${ENABLE_OTEL_EVENTS:false}
   enable_otlp_exporter: ${ENABLE_OTLP_EXPORTER:false}
@@ -146,7 +151,10 @@ auth:
   jwt_key: "${JWT_KEY:}"
 ```
 
-Environment overrides use the `NEUROUTER_` prefix and are converted to their configured types. Placeholder names in YAML are the post-prefix keys resolved by the environment source; for example, `${JWT_KEY:}` is supplied by `NEUROUTER_JWT_KEY`.
+Environment overrides use the `NEUROUTER_` prefix and are converted to their
+configured types. Placeholder names in YAML are the post-prefix keys resolved by
+the environment source; for example, `${JWT_KEY:}` is supplied by
+`NEUROUTER_JWT_KEY`.
 
 | Environment variable                   | Configuration value                                      |
 | -------------------------------------- | -------------------------------------------------------- |
@@ -197,7 +205,8 @@ upstream:
         api_key: "your-api-key"
 ```
 
-Rate limits are applied at model level first, then upstream level. Set any limit to `0` to disable it.
+Rate limits are applied at model level first, then upstream level. Set any limit
+to `0` to disable it.
 
 ## Usage
 
@@ -282,7 +291,10 @@ curl -X POST http://localhost:8000/api/show \
 
 ### Native HTTP API
 
-The Kratos-generated HTTP endpoints use ProtoJSON. Native callers must send `Content-Type: application/protojson` for request bodies and `Accept: application/protojson` for responses. This requirement does not apply to the OpenAI-, Anthropic-, or Ollama-compatible JSON APIs.
+The Kratos-generated HTTP endpoints use ProtoJSON. Native callers must send
+`Content-Type: application/protojson` for request bodies and
+`Accept: application/protojson` for responses. This requirement does not apply
+to the OpenAI-, Anthropic-, or Ollama-compatible JSON APIs.
 
 ```bash
 curl -X POST http://localhost:8000/v1/chat \
@@ -304,7 +316,8 @@ Protocol buffer definitions are in `api/neurouter/v1/`. Available services:
 - `ChatServer` — Chat completion with streaming support
 - `EmbeddingServer` — Generate text embeddings
 
-gRPC-Web is enabled by default on the HTTP port, allowing browser clients to access gRPC services directly.
+gRPC-Web is enabled by default on the HTTP port, allowing browser clients to
+access gRPC services directly.
 
 ## Upstream Providers
 
@@ -405,7 +418,8 @@ neurouter:
 
 ### OpenTelemetry OTLP Export
 
-Set `data.enable_otlp_exporter` to export traces and metrics over OTLP/gRPC. Configure the collector with standard OpenTelemetry environment variables:
+Set `data.enable_otlp_exporter` to export traces and metrics over OTLP/gRPC.
+Configure the collector with standard OpenTelemetry environment variables:
 
 ```bash
 export OTEL_SERVICE_NAME=neurouter
@@ -414,19 +428,32 @@ export NEUROUTER_ENABLE_OTLP_EXPORTER=true
 export NEUROUTER_ENABLE_OTEL_EVENTS=true
 ```
 
-Signal-specific settings such as `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`, and `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` override the shared endpoint. Event logs are disabled by default and may contain client-facing or upstream request and response bodies on instrumented HTTP paths.
+Signal-specific settings such as `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`,
+`OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`, and `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`
+override the shared endpoint. Event logs are disabled by default and may contain
+client-facing or upstream request and response bodies on instrumented HTTP
+paths.
 
-Each upstream model call produces a GenAI client span named `{gen_ai.operation.name} {configured Neurouter model ID}`. HTTP and chained Neurouter gRPC calls are propagated as child client spans.
+Each upstream model call produces a GenAI client span named
+`{gen_ai.operation.name} {configured Neurouter model ID}`. HTTP and chained
+Neurouter gRPC calls are propagated as child client spans.
 
 ### Prometheus Metrics
 
-Set `data.enable_prometheus_exporter` to expose OTel metrics from the `/metrics` endpoint on the HTTP port. The endpoint remains available when the exporter is disabled and continues to expose metrics registered directly with the default Prometheus registry, including Go runtime and process metrics. When enabled, the OTel exporter adds:
+Set `data.enable_prometheus_exporter` to expose OTel metrics from the `/metrics`
+endpoint on the HTTP port. The endpoint remains available when the exporter is
+disabled and continues to expose metrics registered directly with the default
+Prometheus registry, including Go runtime and process metrics. When enabled, the
+OTel exporter adds:
 
-- `gen_ai.client.operation.duration` — Upstream GenAI operation duration in seconds
-- `gen_ai.client.operation.time_to_first_chunk` — Streaming time to first chunk in seconds
+- `gen_ai.client.operation.duration` — Upstream GenAI operation duration in
+  seconds
+- `gen_ai.client.operation.time_to_first_chunk` — Streaming time to first chunk
+  in seconds
 - `gen_ai.client.token.usage` — Input and output token usage distributions
 
-The Prometheus exporter normalizes OTel instrument names and emits histogram series such as `_bucket`, `_sum`, and `_count`.
+The Prometheus exporter normalizes OTel instrument names and emits histogram
+series such as `_bucket`, `_sum`, and `_count`.
 
 ```bash
 export NEUROUTER_ENABLE_PROMETHEUS_EXPORTER=true
@@ -437,7 +464,8 @@ curl http://localhost:8000/metrics
 
 ### JWT Authentication
 
-Set the `NEUROUTER_JWT_KEY` environment variable to enable JWT authentication on all API endpoints:
+Set the `NEUROUTER_JWT_KEY` environment variable to enable JWT authentication on
+all API endpoints:
 
 ```bash
 export NEUROUTER_JWT_KEY="your-secret-key"
@@ -490,32 +518,54 @@ server:
 
 ### Prerequisites
 
-- Go 1.26.0
-
-`make init` installs the pinned Buf and Wire versions used by the repository.
-
-### Make Targets
+- Go 1.27+
+- Code generation and lint tools (installed via `make init`):
+  - `wire`
+  - `buf`
+  - `golangci-lint` v2
 
 ```bash
-make init       # Install pinned Buf and Wire versions
-make api        # Generate API proto -> *.pb.go, *_grpc.pb.go, *_http.pb.go, errors, openapi.yaml
-make config     # Generate internal config proto -> *.pb.go
-make generate   # go generate ./... (Wire) + go mod tidy
-make all        # api + config + generate
-make lint       # Run Buf build/lint and go vet
-make test       # Run the full Go test suite
-make check-generated # Regenerate and fail if committed output is stale
-make build      # Build binary -> bin/neurouter
+make init
 ```
 
-### Running Tests
+### Project Layout
+
+```text
+api/neurouter/v1/   Public protobuf contracts, generated stubs, and helpers
+cmd/neurouter/      Application entrypoint and Wire injector
+configs/            Runtime YAML configuration (config.yaml, upstream.yaml)
+internal/conf/      Internal config protobuf schemas and generated Go types
+internal/server/    HTTP/gRPC servers, middleware, and compat layers (openai/, anthropic/, ollama/)
+internal/service/   Thin transport handlers (RouterService) delegating to biz
+internal/biz/       Domain use cases (chat/, embedding/, model/), entities, observability, repository interfaces
+internal/data/      Upstream provider adapters (upstream/), rate limiters (limiter/), telemetry
+internal/util/      Shared helpers
+openapi.yaml        Generated OpenAPI specification
+```
+
+### Commands
 
 ```bash
-make test
+make api       # Regenerate API bindings (*.pb.go, *_grpc.pb.go, *_http.pb.go) and openapi.yaml
+make config    # Regenerate internal/conf/*.pb.go
+make generate  # Run go generate (Wire) and go mod tidy
+make all       # Run api, config, and generate
+make build     # Build static binary into ./bin/neurouter
+```
+
+Testing and linting (matching `.github/workflows/ci.yml`):
+
+```bash
+golangci-lint run ./...
+golangci-lint fmt --diff ./...
+buf lint
+buf format --diff --exit-code
+go test -race ./...
 ```
 
 ## License
 
 Licensed under the Apache License, Version 2.0
 
-You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+You may obtain a copy of the License at
+http://www.apache.org/licenses/LICENSE-2.0

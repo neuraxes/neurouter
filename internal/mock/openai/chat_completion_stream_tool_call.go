@@ -101,13 +101,21 @@ var StreamToolCall = &Fixture{
 			{
 				Role: v1.Role_ROLE_SYSTEM,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("You are a conversion-test assistant. Briefly note the date, then call the weather tool exactly once.")},
+					{
+						Content: v1.NewTextContent(
+							"You are a conversion-test assistant. Briefly note the date, then call the weather tool exactly once.",
+						),
+					},
 				},
 			},
 			{
 				Role: v1.Role_ROLE_USER,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("First state today's date in one short sentence, then call get_weather for Shanghai on 2025-11-10. Do not answer the weather from memory.")},
+					{
+						Content: v1.NewTextContent(
+							"First state today's date in one short sentence, then call get_weather for Shanghai on 2025-11-10. Do not answer the weather from memory.",
+						),
+					},
 				},
 			},
 		},

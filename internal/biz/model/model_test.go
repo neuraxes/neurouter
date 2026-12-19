@@ -16,21 +16,31 @@ import (
 func TestNewModelUseCase(t *testing.T) {
 	Convey("Test NewModelUseCase", t, func() {
 		// Factories that return mock repos
-		openAIFactory := func(config *conf.OpenAIConfig) (repository.Repo, error) {
+		openAIFactory := func(*conf.OpenAIConfig) (repository.Repo, error) {
 			return &mockChatEmbeddingRepo{}, nil
 		}
-		anthropicFactory := func(config *conf.AnthropicConfig) (repository.Repo, error) {
+		anthropicFactory := func(*conf.AnthropicConfig) (repository.Repo, error) {
 			return &mockChatRepo{}, nil
 		}
-		googleFactory := func(config *conf.GoogleConfig) (repository.Repo, error) {
+		googleFactory := func(*conf.GoogleConfig) (repository.Repo, error) {
 			return &mockChatRepo{}, nil
 		}
-		neurouterFactory := func(config *conf.NeurouterConfig) (repository.Repo, error) {
+		neurouterFactory := func(*conf.NeurouterConfig) (repository.Repo, error) {
 			return &mockChatRepo{}, nil
 		}
 
+		limiterFactory := &fakeLimiterFactory{}
+
 		Convey("with nil config should return empty use case", func() {
-			uc := NewModelUseCase(&mockKratosConfig{}, anthropicFactory, googleFactory, neurouterFactory, openAIFactory, slog.Default())
+			uc := NewModelUseCase(
+				&mockKratosConfig{},
+				limiterFactory,
+				anthropicFactory,
+				googleFactory,
+				neurouterFactory,
+				openAIFactory,
+				slog.Default(),
+			)
 			So(uc, ShouldNotBeNil)
 			So(uc.models, ShouldBeEmpty)
 			So(uc.aliases, ShouldBeEmpty)
@@ -40,7 +50,15 @@ func TestNewModelUseCase(t *testing.T) {
 			c := &conf.Upstream{
 				Configs: []*conf.UpstreamConfig{},
 			}
-			uc := NewModelUseCase(&mockKratosConfig{upstream: c}, anthropicFactory, googleFactory, neurouterFactory, openAIFactory, slog.Default())
+			uc := NewModelUseCase(
+				&mockKratosConfig{upstream: c},
+				limiterFactory,
+				anthropicFactory,
+				googleFactory,
+				neurouterFactory,
+				openAIFactory,
+				slog.Default(),
+			)
 			So(uc, ShouldNotBeNil)
 			So(uc.models, ShouldBeEmpty)
 			So(uc.aliases, ShouldBeEmpty)
@@ -68,7 +86,15 @@ func TestNewModelUseCase(t *testing.T) {
 				},
 			}
 
-			uc := NewModelUseCase(&mockKratosConfig{upstream: c}, anthropicFactory, googleFactory, neurouterFactory, openAIFactory, slog.Default())
+			uc := NewModelUseCase(
+				&mockKratosConfig{upstream: c},
+				limiterFactory,
+				anthropicFactory,
+				googleFactory,
+				neurouterFactory,
+				openAIFactory,
+				slog.Default(),
+			)
 			So(len(uc.models), ShouldEqual, 2)
 			So(uc.models[0].config.Id, ShouldEqual, "gpt-4")
 			So(uc.models[1].config.Id, ShouldEqual, "text-embedding-ada")
@@ -98,7 +124,15 @@ func TestNewModelUseCase(t *testing.T) {
 				},
 			}
 
-			uc := NewModelUseCase(&mockKratosConfig{upstream: c}, anthropicFactory, googleFactory, neurouterFactory, openAIFactory, slog.Default())
+			uc := NewModelUseCase(
+				&mockKratosConfig{upstream: c},
+				limiterFactory,
+				anthropicFactory,
+				googleFactory,
+				neurouterFactory,
+				openAIFactory,
+				slog.Default(),
+			)
 			So(len(uc.models), ShouldEqual, 1)
 			So(uc.models[0].config.Id, ShouldEqual, "claude-3")
 			So(uc.models[0].chatRepo, ShouldNotBeNil)
@@ -131,7 +165,15 @@ func TestNewModelUseCase(t *testing.T) {
 				},
 			}
 
-			uc := NewModelUseCase(&mockKratosConfig{upstream: c}, anthropicFactory, googleFactory, neurouterFactory, openAIFactory, slog.Default())
+			uc := NewModelUseCase(
+				&mockKratosConfig{upstream: c},
+				limiterFactory,
+				anthropicFactory,
+				googleFactory,
+				neurouterFactory,
+				openAIFactory,
+				slog.Default(),
+			)
 			So(len(uc.models), ShouldEqual, 1)
 			// Upstream limiters should have concurrency + rpm
 			So(len(uc.models[0].upstreamLimiters.requestLimiters), ShouldEqual, 2)
@@ -158,14 +200,22 @@ func TestNewModelUseCase(t *testing.T) {
 				},
 			}
 
-			uc := NewModelUseCase(&mockKratosConfig{upstream: c}, anthropicFactory, googleFactory, neurouterFactory, openAIFactory, slog.Default())
+			uc := NewModelUseCase(
+				&mockKratosConfig{upstream: c},
+				limiterFactory,
+				anthropicFactory,
+				googleFactory,
+				neurouterFactory,
+				openAIFactory,
+				slog.Default(),
+			)
 			So(len(uc.models), ShouldEqual, 2)
 			// Both models should share the same upstream limiter group pointer
 			So(uc.models[0].upstreamLimiters, ShouldPointTo, uc.models[1].upstreamLimiters)
 		})
 
 		Convey("with factory error should skip that upstream", func() {
-			failFactory := func(config *conf.OpenAIConfig) (repository.Repo, error) {
+			failFactory := func(*conf.OpenAIConfig) (repository.Repo, error) {
 				return nil, errors.New("factory error")
 			}
 
@@ -183,7 +233,15 @@ func TestNewModelUseCase(t *testing.T) {
 				},
 			}
 
-			uc := NewModelUseCase(&mockKratosConfig{upstream: c}, anthropicFactory, googleFactory, neurouterFactory, failFactory, slog.Default())
+			uc := NewModelUseCase(
+				&mockKratosConfig{upstream: c},
+				limiterFactory,
+				anthropicFactory,
+				googleFactory,
+				neurouterFactory,
+				failFactory,
+				slog.Default(),
+			)
 			So(uc.models, ShouldBeEmpty)
 		})
 	})
@@ -245,7 +303,11 @@ func TestListAvailableModels(t *testing.T) {
 			So(models[0].Name, ShouldEqual, "GPT-4")
 			So(models[0].Owner, ShouldEqual, "openai")
 			So(models[0].Provider, ShouldEqual, "openai")
-			So(models[0].Modalities, ShouldResemble, []v1.Modality{v1.Modality_MODALITY_TEXT, v1.Modality_MODALITY_IMAGE})
+			So(
+				models[0].Modalities,
+				ShouldResemble,
+				[]v1.Modality{v1.Modality_MODALITY_TEXT, v1.Modality_MODALITY_IMAGE},
+			)
 			So(models[0].Capabilities, ShouldResemble, []v1.Capability{v1.Capability_CAPABILITY_CHAT})
 
 			So(models[1].Id, ShouldEqual, "text-embedding-ada")

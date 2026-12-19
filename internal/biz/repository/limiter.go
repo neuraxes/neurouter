@@ -85,3 +85,12 @@ type TokenLimiter interface {
 	// - error if reservation fails.
 	Reserve(tokens int64) (TokenReservation, error)
 }
+
+// LimiterFactory creates request and token limiters for a scheduling scope.
+type LimiterFactory interface {
+	NewConcurrencyLimiter(limit int64) RequestLimiter
+	NewRPMLimiter(limit int64) RequestLimiter
+	NewDailyRequestLimiter(limit int64) RequestLimiter
+	NewTPMLimiter(limit int64) TokenLimiter
+	NewDailyTokenLimiter(limit int64) TokenLimiter
+}

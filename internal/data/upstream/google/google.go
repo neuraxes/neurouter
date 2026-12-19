@@ -53,7 +53,11 @@ func NewGoogleFactory(
 	}
 }
 
-func newGoogleUpstreamWithClient(config *conf.GoogleConfig, httpClient *http.Client, logger *slog.Logger) (repo repository.ChatRepo, err error) {
+func newGoogleUpstreamWithClient(
+	config *conf.GoogleConfig,
+	httpClient *http.Client,
+	logger *slog.Logger,
+) (repo repository.ChatRepo, err error) {
 	cc := &genai.ClientConfig{
 		APIKey: config.ApiKey,
 	}
@@ -154,7 +158,12 @@ func (r *upstream) Embed(ctx context.Context, req *entity.EmbedRequest) (resp *e
 		}
 	}
 
-	googleResp, err := r.client.Models.EmbedContent(ctx, req.Model, []*genai.Content{{Parts: parts}}, &genai.EmbedContentConfig{})
+	googleResp, err := r.client.Models.EmbedContent(
+		ctx,
+		req.Model,
+		[]*genai.Content{{Parts: parts}},
+		&genai.EmbedContentConfig{},
+	)
 	if err != nil {
 		return
 	}

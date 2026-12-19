@@ -53,7 +53,10 @@ func TestChatCompletionStreamServer(t *testing.T) {
 	Convey("Given custom and builtin tool calls followed by a function call", t, func() {
 		chunks := streamChunks([]*v1.ChatEvent{
 			v1.NewChatEvent("request-1", v1.NewMessageStartEvent("resp-1", "gpt-5")),
-			v1.NewChatEvent("request-1", v1.NewIdentifiedContentStartCustomToolUseEvent("ctc-1", 0, "call-1", "calculate")),
+			v1.NewChatEvent(
+				"request-1",
+				v1.NewIdentifiedContentStartCustomToolUseEvent("ctc-1", 0, "call-1", "calculate"),
+			),
 			v1.NewChatEvent("request-1", v1.NewContentDeltaToolInputTextEvent(0, "1+2")),
 			v1.NewChatEvent("request-1", v1.NewContentStopEvent(0)),
 			v1.NewChatEvent("request-1", builtinToolUseStart),
@@ -75,7 +78,11 @@ func TestChatCompletionStreamServer(t *testing.T) {
 			So(toolCallChunks, ShouldHaveLength, 2)
 			So(gjson.Get(toolCallChunks[0], "choices.0.delta.tool_calls.0.index").Int(), ShouldEqual, 0)
 			So(gjson.Get(toolCallChunks[0], "choices.0.delta.tool_calls.0.id").String(), ShouldEqual, "call-3")
-			So(gjson.Get(toolCallChunks[1], "choices.0.delta.tool_calls.0.function.arguments").String(), ShouldEqual, `{"q":"test"}`)
+			So(
+				gjson.Get(toolCallChunks[1], "choices.0.delta.tool_calls.0.function.arguments").String(),
+				ShouldEqual,
+				`{"q":"test"}`,
+			)
 			So(gjson.Get(chunks[len(chunks)-1], "choices.0.finish_reason").String(), ShouldEqual, "tool_calls")
 		})
 	})
@@ -83,7 +90,10 @@ func TestChatCompletionStreamServer(t *testing.T) {
 	Convey("Given a stream whose only tool call is custom", t, func() {
 		chunks := streamChunks([]*v1.ChatEvent{
 			v1.NewChatEvent("request-1", v1.NewMessageStartEvent("resp-1", "gpt-5")),
-			v1.NewChatEvent("request-1", v1.NewIdentifiedContentStartCustomToolUseEvent("ctc-1", 0, "call-1", "calculate")),
+			v1.NewChatEvent(
+				"request-1",
+				v1.NewIdentifiedContentStartCustomToolUseEvent("ctc-1", 0, "call-1", "calculate"),
+			),
 			v1.NewChatEvent("request-1", v1.NewContentDeltaToolInputTextEvent(0, "1+2")),
 			v1.NewChatEvent("request-1", v1.NewContentStopEvent(0)),
 			v1.NewChatEvent("request-1", v1.NewMessageStopEvent(v1.ChatStatus_CHAT_STATUS_PENDING_TOOL_USE)),

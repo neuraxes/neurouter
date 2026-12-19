@@ -29,7 +29,8 @@ import (
 // It is nil when gRPC-Web support is disabled.
 type GRPCWebFilter http.FilterFunc
 
-// NewGRPCWebFilter builds a GRPCWebFilter that wraps the underlying gRPC server. It returns nil when gRPC-Web support is
+// NewGRPCWebFilter builds a GRPCWebFilter that wraps the underlying gRPC server. It returns nil when gRPC-Web support
+// is
 // disabled in the configuration.
 func NewGRPCWebFilter(c *conf.Server, grpcSrv *grpc.Server) GRPCWebFilter {
 	if c.Http.GrpcWeb != nil && !c.Http.GetGrpcWeb() {

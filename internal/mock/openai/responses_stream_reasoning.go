@@ -34,7 +34,13 @@ func responsesStreamReasoningChatEvents() []*v1.ChatEvent {
 	id := eventBuilder("responses_stream_reasoning")
 	return []*v1.ChatEvent{
 		id.of(v1.NewMessageStartEvent("gen-1785502372-uGZiYp65emwVHnQiUmkC", "openai/gpt-5-mini")),
-		id.of(v1.NewIdentifiedContentStartTextEvent(responsesStreamReasoningItemID, 0, v1.ContentPhase_CONTENT_PHASE_REASONING)),
+		id.of(
+			v1.NewIdentifiedContentStartTextEvent(
+				responsesStreamReasoningItemID,
+				0,
+				v1.ContentPhase_CONTENT_PHASE_REASONING,
+			),
+		),
 		id.of(v1.NewContentDeltaTextEvent(0, "**Calculating request distribution**\n\nI")),
 		id.of(v1.NewContentDeltaTextEvent(0, " need")),
 		id.of(v1.NewContentDeltaTextEvent(0, " to")),
@@ -304,13 +310,21 @@ var ResponsesStreamReasoning = &Fixture{
 			{
 				Role: v1.Role_ROLE_SYSTEM,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("You are a conversion-test assistant. Work through the arithmetic carefully and end with one concise sentence.")},
+					{
+						Content: v1.NewTextContent(
+							"You are a conversion-test assistant. Work through the arithmetic carefully and end with one concise sentence.",
+						),
+					},
 				},
 			},
 			{
 				Role: v1.Role_ROLE_USER,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("A router receives 240 requests. It sends 45% to upstream A, 35% to upstream B, and the rest to upstream C. Upstream C retries 25% of its requests exactly once. How many total attempts does upstream C make?")},
+					{
+						Content: v1.NewTextContent(
+							"A router receives 240 requests. It sends 45% to upstream A, 35% to upstream B, and the rest to upstream C. Upstream C retries 25% of its requests exactly once. How many total attempts does upstream C make?",
+						),
+					},
 				},
 			},
 		},

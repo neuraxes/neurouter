@@ -47,7 +47,7 @@ func NewGRPCServer(
 		streamMiddlewares = append(slices.Clone(middlewares), j)
 	}
 
-	var opts = []grpc.ServerOption{
+	opts := []grpc.ServerOption{
 		grpc.Middleware(middlewares...),
 		grpc.StreamInterceptor(createStreamInterceptor(streamMiddlewares...)),
 	}

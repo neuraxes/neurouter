@@ -43,13 +43,21 @@ var ResponsesToolCall = &Fixture{
 			{
 				Role: v1.Role_ROLE_SYSTEM,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("You are a conversion-test assistant. Call the requested tool exactly once and return no final prose before receiving its result.")},
+					{
+						Content: v1.NewTextContent(
+							"You are a conversion-test assistant. Call the requested tool exactly once and return no final prose before receiving its result.",
+						),
+					},
 				},
 			},
 			{
 				Role: v1.Role_ROLE_USER,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("Call get_weather for Shanghai on 2025-11-10 using metric units. Do not answer the weather from memory.")},
+					{
+						Content: v1.NewTextContent(
+							"Call get_weather for Shanghai on 2025-11-10 using metric units. Do not answer the weather from memory.",
+						),
+					},
 				},
 			},
 		},
@@ -78,7 +86,11 @@ var ResponsesToolCall = &Fixture{
 							Id:   "call_HuTyMtN6jtA1RB2cVXNI1obq",
 							Name: "get_weather",
 							Inputs: []*v1.ToolUse_Input{
-								{Input: &v1.ToolUse_Input_Text{Text: `{"city":"Shanghai","date":"2025-11-10","units":"metric"}`}},
+								{
+									Input: &v1.ToolUse_Input_Text{
+										Text: `{"city":"Shanghai","date":"2025-11-10","units":"metric"}`,
+									},
+								},
 							},
 						},
 					},

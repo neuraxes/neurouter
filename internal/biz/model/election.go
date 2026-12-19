@@ -26,7 +26,11 @@ type scoredModel struct {
 // fails or waiting is needed, fall back to the next candidate.
 //
 // estimatedTokens is the estimated token cost for token limiters (0 to skip token probing).
-func electFromCandidates(ctx context.Context, candidates []*model, estimatedTokens int64) (*model, *reservationSet, error) {
+func electFromCandidates(
+	ctx context.Context,
+	candidates []*model,
+	estimatedTokens int64,
+) (*model, *reservationSet, error) {
 	if len(candidates) == 0 {
 		return nil, nil, entity.ErrNoUpstream
 	}
@@ -55,7 +59,9 @@ func electFromCandidates(ctx context.Context, candidates []*model, estimatedToke
 	})
 
 	// Phase 2: Try reserve from available first, then waitable
-	ordered := append(available, waitable...)
+	ordered := make([]scoredModel, 0, len(available)+len(waitable))
+	ordered = append(ordered, available...)
+	ordered = append(ordered, waitable...)
 	for _, s := range ordered {
 		rs, err := tryReserveAll(s.model, estimatedTokens)
 		if err != nil {

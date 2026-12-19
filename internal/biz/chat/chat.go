@@ -73,7 +73,9 @@ func (uc *chatUseCase) Chat(ctx context.Context, req *entity.ChatRequest) (resp 
 	}
 
 	model.RecordUsage(ctx, resp.Statistics)
-	uc.printChat(req, resp)
+	if printErr := uc.printChat(req, resp); printErr != nil {
+		uc.log.ErrorContext(ctx, "failed to log chat", "error", printErr)
+	}
 	return
 }
 
@@ -89,7 +91,7 @@ func (uc *chatUseCase) ChatStream(
 	}
 	defer model.Close()
 
-	reducer := NewChatEventReducer(uc.log)
+	reducer := NewEventReducer(uc.log)
 
 	target := model.GenAITarget()
 	target.RequestedModel = requestedModel
@@ -123,20 +125,26 @@ func (uc *chatUseCase) ChatStream(
 			firstChunkReceived = true
 		}
 
+		reducer.Reduce(event)
+
 		if errors.Is(ctx.Err(), context.Canceled) {
 			cancelErr = ctx.Err()
 			break
 		}
 
-		reducer.Reduce(event)
-
-		if sendErr := server.Send(event); sendErr != nil {
-			return sendErr
+		if err = server.Send(event); err != nil {
+			break
 		}
 	}
 
+	// Upstream usage counts even when the client cannot receive the last event.
 	finalResp := reducer.Resp()
 	model.RecordUsage(ctx, finalResp.Statistics)
-	uc.printChat(req, finalResp)
+	if err != nil {
+		return err
+	}
+	if printErr := uc.printChat(req, finalResp); printErr != nil {
+		uc.log.ErrorContext(ctx, "failed to log chat", "error", printErr)
+	}
 	return nil
 }

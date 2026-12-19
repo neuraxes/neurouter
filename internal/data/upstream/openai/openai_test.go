@@ -45,10 +45,9 @@ func TestNewOpenAIUpstream(t *testing.T) {
 		}
 
 		Convey("When newOpenAIUpstream is called", func() {
-			repo, err := newOpenAIUpstreamWithClient(config, nil, slog.Default())
+			repo := newOpenAIUpstreamWithClient(config, nil, slog.Default())
 
 			Convey("Then it should return a new upstream and no error", func() {
-				So(err, ShouldBeNil)
 				So(repo, ShouldNotBeNil)
 				So(repo.config.BaseUrl, ShouldEqual, "https://api.openai.com/v1/")
 				So(repo.config.ApiKey, ShouldEqual, "test-key")
@@ -58,10 +57,9 @@ func TestNewOpenAIUpstream(t *testing.T) {
 
 		Convey("When newOpenAIUpstreamWithClient is called", func() {
 			mockClient := &mockHTTPClient{}
-			repo, err := newOpenAIUpstreamWithClient(config, mockClient, slog.Default())
+			repo := newOpenAIUpstreamWithClient(config, mockClient, slog.Default())
 
 			Convey("Then it should return a new upstream with the custom client", func() {
-				So(err, ShouldBeNil)
 				So(repo, ShouldNotBeNil)
 				So(repo.config.BaseUrl, ShouldEqual, "https://api.openai.com/v1/")
 				So(repo.config.ApiKey, ShouldEqual, "test-key")

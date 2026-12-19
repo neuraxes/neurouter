@@ -52,6 +52,7 @@ type UseCaseImpl struct {
 
 func NewModelUseCase(
 	c config.Config,
+	limiterFactory repository.LimiterFactory,
 	anthropicFactory repository.UpstreamFactory[conf.AnthropicConfig],
 	googleFactory repository.UpstreamFactory[conf.GoogleConfig],
 	neurouterFactory repository.UpstreamFactory[conf.NeurouterConfig],
@@ -88,6 +89,7 @@ func NewModelUseCase(
 			// Create upstream limiter group once (shared across all models in this upstream)
 			us := upstreamConfig.GetScheduling()
 			upstreamLimiters := newLimiterGroup(
+				limiterFactory,
 				us.GetConcurrencyLimit(),
 				us.GetRpmLimit(),
 				us.GetRpdLimit(),
@@ -102,6 +104,7 @@ func NewModelUseCase(
 				// Create model limiter group (specific to this model)
 				ms := modelConfig.GetScheduling()
 				modelLimiters := newLimiterGroup(
+					limiterFactory,
 					ms.GetConcurrencyLimit(),
 					ms.GetRpmLimit(),
 					ms.GetRpdLimit(),
@@ -156,7 +159,7 @@ func NewModelUseCase(
 	}
 }
 
-func (uc *UseCaseImpl) ListAvailableModels(ctx context.Context) ([]*entity.ModelSpec, error) {
+func (uc *UseCaseImpl) ListAvailableModels(_ context.Context) ([]*entity.ModelSpec, error) {
 	var specs []*entity.ModelSpec
 
 	for _, m := range uc.models {

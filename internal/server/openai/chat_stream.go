@@ -80,12 +80,12 @@ func (c *chatCompletionStreamServer) writeChunk(chunk *chatCompletionChunk) erro
 		chunk.Choices = []chatCompletionChunkChoice{}
 	}
 
-	chunkJson, err := json.Marshal(chunk)
+	chunkJSON, err := json.Marshal(chunk)
 	if err != nil {
 		return err
 	}
 
-	data := append([]byte("data: "), chunkJson...)
+	data := append([]byte("data: "), chunkJSON...)
 	data = append(data, '\n', '\n')
 
 	if c.buffer != nil {
@@ -148,7 +148,8 @@ func (c *chatCompletionStreamServer) Send(event *v1.ChatEvent) error {
 		start := e.ContentStart
 		switch ct := start.Content.(type) {
 		case *v1.ContentStart_ToolUse:
-			if ct.ToolUse.GetType() == v1.ToolType_TOOL_TYPE_CUSTOM || ct.ToolUse.GetType() == v1.ToolType_TOOL_TYPE_BUILTIN {
+			if ct.ToolUse.GetType() == v1.ToolType_TOOL_TYPE_CUSTOM ||
+				ct.ToolUse.GetType() == v1.ToolType_TOOL_TYPE_BUILTIN {
 				c.setBlockState(start.GetIndex(), contentBlockState{ignored: true})
 				return nil
 			}

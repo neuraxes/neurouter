@@ -20,32 +20,32 @@ import (
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
 )
 
-// ChatEventReducer rebuilds a complete ChatResponse from a stream of ChatEvents.
-type ChatEventReducer struct {
+// EventReducer rebuilds a complete ChatResponse from a stream of ChatEvents.
+type EventReducer struct {
 	resp   *v1.ChatResponse
 	blocks map[uint32]*v1.Content
 	log    *slog.Logger
 }
 
-func NewChatEventReducer(logger *slog.Logger) *ChatEventReducer {
-	return &ChatEventReducer{
+func NewEventReducer(logger *slog.Logger) *EventReducer {
+	return &EventReducer{
 		resp:   &v1.ChatResponse{},
 		blocks: map[uint32]*v1.Content{},
 		log:    logger,
 	}
 }
 
-func (r *ChatEventReducer) Resp() *v1.ChatResponse {
+func (r *EventReducer) Resp() *v1.ChatResponse {
 	return r.resp
 }
 
-func (r *ChatEventReducer) ensureMessage() {
+func (r *EventReducer) ensureMessage() {
 	if r.resp.Message == nil {
 		r.resp.Message = &v1.Message{Role: v1.Role_ROLE_MODEL}
 	}
 }
 
-func (r *ChatEventReducer) Reduce(event *v1.ChatEvent) {
+func (r *EventReducer) Reduce(event *v1.ChatEvent) {
 	if event == nil {
 		return
 	}
@@ -78,13 +78,13 @@ func (r *ChatEventReducer) Reduce(event *v1.ChatEvent) {
 	}
 }
 
-func (r *ChatEventReducer) startContent(start *v1.ContentStart) {
+func (r *EventReducer) startContent(start *v1.ContentStart) {
 	r.ensureMessage()
 
 	index := start.GetIndex()
 	content := &v1.Content{
 		Id:       start.GetId(),
-		Index:    new(uint32(index)),
+		Index:    new(index),
 		Phase:    start.GetPhase(),
 		Metadata: start.GetMetadata(),
 	}
@@ -106,7 +106,7 @@ func (r *ChatEventReducer) startContent(start *v1.ContentStart) {
 	r.blocks[index] = content
 }
 
-func (r *ChatEventReducer) applyDelta(delta *v1.ContentDelta) {
+func (r *EventReducer) applyDelta(delta *v1.ContentDelta) {
 	index := delta.GetIndex()
 	content := r.blocks[index]
 	if content == nil {
@@ -145,7 +145,7 @@ func (r *ChatEventReducer) applyDelta(delta *v1.ContentDelta) {
 	}
 }
 
-func (r *ChatEventReducer) reduceUsage(usage *v1.Usage) {
+func (r *EventReducer) reduceUsage(usage *v1.Usage) {
 	if usage == nil {
 		return
 	}

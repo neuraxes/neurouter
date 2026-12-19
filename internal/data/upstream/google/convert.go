@@ -32,7 +32,9 @@ import (
 // function name cannot contain a colon, so the first one separates the two.
 const googleToolUseIDSeparator = ":"
 
-func (r *upstream) convertRequestToGoogle(req *entity.ChatRequest) (messages []*genai.Content, config *genai.GenerateContentConfig) {
+func (r *upstream) convertRequestToGoogle(
+	req *entity.ChatRequest,
+) (messages []*genai.Content, config *genai.GenerateContentConfig) {
 	config = &genai.GenerateContentConfig{
 		SystemInstruction: r.convertSystemInstructionToGoogle(req.Messages),
 		Tools:             convertToolsToGoogle(req.Tools),
@@ -56,7 +58,7 @@ func convertGenerationConfigToGoogle(config *v1.GenerationConfig, googleConfig *
 		return
 	}
 	if config.MaxTokens != nil {
-		googleConfig.MaxOutputTokens = int32(*config.MaxTokens)
+		googleConfig.MaxOutputTokens = util.ClampInt32(*config.MaxTokens)
 	}
 	if config.Temperature != nil {
 		googleConfig.Temperature = config.Temperature
@@ -78,7 +80,7 @@ func convertGenerationConfigToGoogle(config *v1.GenerationConfig, googleConfig *
 				googleConfig.ThinkingConfig.ThinkingLevel = convertReasoningEffortToGoogleThinkingLevel(c.Effort)
 			}
 			if c.TokenBudget != 0 {
-				googleConfig.ThinkingConfig.ThinkingBudget = new(int32(c.TokenBudget))
+				googleConfig.ThinkingConfig.ThinkingBudget = new(util.ClampUint32ToInt32(c.TokenBudget))
 			}
 		}
 	}
@@ -95,14 +97,14 @@ func convertToolsToGoogle(tools []*v1.Tool) []*genai.Tool {
 	for _, tool := range tools {
 		switch t := tool.Tool.(type) {
 		case *v1.Tool_Function_:
-			var parametersJsonSchema any
+			var parametersJSONSchema any
 			if schema := t.Function.GetInputSchema(); schema != nil {
-				parametersJsonSchema = schema.AsMap()
+				parametersJSONSchema = schema.AsMap()
 			}
 			functionDecls = append(functionDecls, &genai.FunctionDeclaration{
 				Name:                 t.Function.GetName(),
 				Description:          t.Function.GetDescription(),
-				ParametersJsonSchema: parametersJsonSchema,
+				ParametersJsonSchema: parametersJSONSchema,
 			})
 		case *v1.Tool_Custom_, *v1.Tool_Builtin_:
 			continue
@@ -216,7 +218,8 @@ func convertContentToGooglePart(content *v1.Content) *genai.Part {
 			Args: args,
 		}}
 	case *v1.Content_ToolResult:
-		if c.ToolResult.GetType() == v1.ToolType_TOOL_TYPE_CUSTOM || c.ToolResult.GetType() == v1.ToolType_TOOL_TYPE_BUILTIN {
+		if c.ToolResult.GetType() == v1.ToolType_TOOL_TYPE_CUSTOM ||
+			c.ToolResult.GetType() == v1.ToolType_TOOL_TYPE_BUILTIN {
 			return nil
 		}
 		part = convertToolResultToGooglePart(c.ToolResult)
@@ -345,7 +348,9 @@ func convertMessageFromGoogleContent(content *genai.Content) *v1.Message {
 	return message
 }
 
-func (c *googleChatStreamClient) convertStreamResponseFromGoogle(resp *genai.GenerateContentResponse) []*entity.ChatEvent {
+func (c *googleChatStreamClient) convertStreamResponseFromGoogle(
+	resp *genai.GenerateContentResponse,
+) []*entity.ChatEvent {
 	candidate := resp.Candidates[0]
 	var events []*entity.ChatEvent
 
@@ -365,7 +370,15 @@ func (c *googleChatStreamClient) convertStreamResponseFromGoogle(resp *genai.Gen
 			index := c.openTextBlock(&events, phase)
 			events = append(events, c.newChatEvent(v1.NewContentDeltaTextEvent(index, part.Text)))
 			if len(part.ThoughtSignature) > 0 {
-				events = append(events, c.newChatEvent(v1.NewContentDeltaSignatureEvent(index, base64.StdEncoding.EncodeToString(part.ThoughtSignature))))
+				events = append(
+					events,
+					c.newChatEvent(
+						v1.NewContentDeltaSignatureEvent(
+							index,
+							base64.StdEncoding.EncodeToString(part.ThoughtSignature),
+						),
+					),
+				)
 			}
 
 		case part.FunctionCall != nil:
@@ -376,10 +389,27 @@ func (c *googleChatStreamClient) convertStreamResponseFromGoogle(resp *genai.Gen
 			c.closeOpenBlock(&events)
 			index := c.nextIndex
 			c.nextIndex++
-			events = append(events, c.newChatEvent(v1.NewContentStartToolUseEvent(index, toolUseIDFromGoogle(part.FunctionCall), part.FunctionCall.Name)))
+			events = append(
+				events,
+				c.newChatEvent(
+					v1.NewContentStartToolUseEvent(
+						index,
+						toolUseIDFromGoogle(part.FunctionCall),
+						part.FunctionCall.Name,
+					),
+				),
+			)
 			events = append(events, c.newChatEvent(v1.NewContentDeltaToolInputTextEvent(index, string(args))))
 			if len(part.ThoughtSignature) > 0 {
-				events = append(events, c.newChatEvent(v1.NewContentDeltaSignatureEvent(index, base64.StdEncoding.EncodeToString(part.ThoughtSignature))))
+				events = append(
+					events,
+					c.newChatEvent(
+						v1.NewContentDeltaSignatureEvent(
+							index,
+							base64.StdEncoding.EncodeToString(part.ThoughtSignature),
+						),
+					),
+				)
 			}
 			events = append(events, c.newChatEvent(v1.NewContentStopEvent(index)))
 		}
@@ -391,7 +421,9 @@ func (c *googleChatStreamClient) convertStreamResponseFromGoogle(resp *genai.Gen
 
 	if candidate.FinishReason != "" {
 		c.closeOpenBlock(&events)
-		stop := c.newChatEvent(v1.NewMessageStopEvent(convertStatusFromGoogle(candidate.FinishReason, candidate.Content)))
+		stop := c.newChatEvent(
+			v1.NewMessageStopEvent(convertStatusFromGoogle(candidate.FinishReason, candidate.Content)),
+		)
 		stop.Usage = c.lastUsage
 		events = append(events, stop)
 	}
@@ -461,10 +493,10 @@ func convertStatisticsFromGoogle(usage *genai.GenerateContentResponseUsageMetada
 
 	return &v1.Statistics{
 		Usage: &v1.Usage{
-			InputTokens:       uint32(usage.PromptTokenCount),
-			OutputTokens:      uint32(usage.CandidatesTokenCount + usage.ThoughtsTokenCount),
-			CachedInputTokens: uint32(usage.CachedContentTokenCount),
-			ReasoningTokens:   uint32(usage.ThoughtsTokenCount),
+			InputTokens:       util.ClampUint32(int64(usage.PromptTokenCount)),
+			OutputTokens:      util.ClampUint32(int64(usage.CandidatesTokenCount) + int64(usage.ThoughtsTokenCount)),
+			CachedInputTokens: util.ClampUint32(int64(usage.CachedContentTokenCount)),
+			ReasoningTokens:   util.ClampUint32(int64(usage.ThoughtsTokenCount)),
 		},
 	}
 }
@@ -477,7 +509,9 @@ func convertReasoningEffortToGoogleThinkingLevel(effort v1.ReasoningEffort) gena
 		return genai.ThinkingLevelLow
 	case v1.ReasoningEffort_REASONING_EFFORT_MEDIUM:
 		return genai.ThinkingLevelMedium
-	case v1.ReasoningEffort_REASONING_EFFORT_HIGH, v1.ReasoningEffort_REASONING_EFFORT_EXTRA_HIGH, v1.ReasoningEffort_REASONING_EFFORT_MAX:
+	case v1.ReasoningEffort_REASONING_EFFORT_HIGH,
+		v1.ReasoningEffort_REASONING_EFFORT_EXTRA_HIGH,
+		v1.ReasoningEffort_REASONING_EFFORT_MAX:
 		return genai.ThinkingLevelHigh
 	default:
 		return genai.ThinkingLevelUnspecified

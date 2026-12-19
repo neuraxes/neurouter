@@ -69,7 +69,7 @@ func convertChatRequestFromAnthropic(req *anthropic.MessageNewParams) *v1.ChatRe
 	}
 
 	return &v1.ChatRequest{
-		Model:    string(req.Model),
+		Model:    req.Model,
 		Config:   convertGenerationConfigFromAnthropic(req),
 		Messages: messages,
 		Tools:    tools,
@@ -91,15 +91,16 @@ func convertGenerationConfigFromAnthropic(req *anthropic.MessageNewParams) *v1.G
 	if req.TopK.Valid() {
 		config.TopK = &req.TopK.Value
 	}
-	if req.Thinking.OfEnabled != nil {
+	switch {
+	case req.Thinking.OfEnabled != nil:
 		config.ReasoningConfig = &v1.ReasoningConfig{
-			TokenBudget: uint32(req.Thinking.OfEnabled.BudgetTokens),
+			TokenBudget: util.ClampUint32(req.Thinking.OfEnabled.BudgetTokens),
 		}
-	} else if req.Thinking.OfDisabled != nil {
+	case req.Thinking.OfDisabled != nil:
 		config.ReasoningConfig = &v1.ReasoningConfig{
 			Effort: v1.ReasoningEffort_REASONING_EFFORT_NONE,
 		}
-	} else if req.Thinking.OfAdaptive != nil || req.OutputConfig.Effort != "" {
+	case req.Thinking.OfAdaptive != nil || req.OutputConfig.Effort != "":
 		config.ReasoningConfig = &v1.ReasoningConfig{
 			Effort: convertReasoningEffortFromAnthropic(req.OutputConfig.Effort),
 		}
@@ -281,7 +282,7 @@ func convertMessageFromAnthropicParam(message *anthropic.MessageParam) *v1.Messa
 func convertChatResponseToAnthropic(resp *v1.ChatResponse) *anthropic.Message {
 	anthropicResp := &anthropic.Message{
 		Type:       "message",
-		Model:      anthropic.Model(resp.Model),
+		Model:      resp.Model,
 		Role:       "assistant",
 		StopReason: convertStatusToAnthropic(resp.Status),
 	}
@@ -298,13 +299,11 @@ func convertChatResponseToAnthropic(resp *v1.ChatResponse) *anthropic.Message {
 						Thinking:  c.Text.GetText(),
 						Signature: content.Signature,
 					})
-				} else {
-					if c.Text.GetText() != "" {
-						anthropicResp.Content = append(anthropicResp.Content, anthropic.ContentBlockUnion{
-							Type: "text",
-							Text: c.Text.GetText(),
-						})
-					}
+				} else if c.Text.GetText() != "" {
+					anthropicResp.Content = append(anthropicResp.Content, anthropic.ContentBlockUnion{
+						Type: "text",
+						Text: c.Text.GetText(),
+					})
 				}
 			case *v1.Content_Opaque:
 				anthropicResp.Content = append(anthropicResp.Content, anthropic.ContentBlockUnion{

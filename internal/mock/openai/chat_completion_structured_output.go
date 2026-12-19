@@ -57,7 +57,13 @@ var StructuredOutput = &Fixture{
 							"minItems": 1,
 						},
 					},
-					"required": []string{"severity", "affected_region", "primary_cause", "recommended_action", "signals"},
+					"required": []string{
+						"severity",
+						"affected_region",
+						"primary_cause",
+						"recommended_action",
+						"signals",
+					},
 				}),
 			},
 		},
@@ -65,13 +71,21 @@ var StructuredOutput = &Fixture{
 			{
 				Role: v1.Role_ROLE_SYSTEM,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("You are a conversion-test assistant. Return content that conforms to the requested output schema.")},
+					{
+						Content: v1.NewTextContent(
+							"You are a conversion-test assistant. Return content that conforms to the requested output schema.",
+						),
+					},
 				},
 			},
 			{
 				Role: v1.Role_ROLE_USER,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("Classify this router incident: customer traffic is slow in us-east, the OpenAI upstream is rate limited, the Anthropic upstream is healthy, and retry pressure is rising.")},
+					{
+						Content: v1.NewTextContent(
+							"Classify this router incident: customer traffic is slow in us-east, the OpenAI upstream is rate limited, the Anthropic upstream is healthy, and retry pressure is rising.",
+						),
+					},
 				},
 			},
 		},
@@ -84,7 +98,11 @@ var StructuredOutput = &Fixture{
 			Id:   "gen-1782736289-Jbmm6j69oJCX7yvuuT7d",
 			Role: v1.Role_ROLE_MODEL,
 			Contents: []*v1.Content{
-				{Content: v1.NewTextContent(`{"severity":"medium","affected_region":"us-east","primary_cause":"Rate limiting of the OpenAI upstream","recommended_action":"Investigate and adjust rate limiting settings or policies for the OpenAI upstream to alleviate traffic congestion and reduce retry pressure.","signals":["Slow customer traffic in us-east","OpenAI upstream is rate limited","Anthropic upstream is healthy","Rising retry pressure"]}`)},
+				{
+					Content: v1.NewTextContent(
+						`{"severity":"medium","affected_region":"us-east","primary_cause":"Rate limiting of the OpenAI upstream","recommended_action":"Investigate and adjust rate limiting settings or policies for the OpenAI upstream to alleviate traffic congestion and reduce retry pressure.","signals":["Slow customer traffic in us-east","OpenAI upstream is rate limited","Anthropic upstream is healthy","Rising retry pressure"]}`,
+					),
+				},
 			},
 		},
 		Statistics: &v1.Statistics{

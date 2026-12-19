@@ -33,7 +33,8 @@ Thumbs.db
 bin/
 
 # Develop tools
-.vscode/
+.vscode/*
+!.vscode/settings.json
 .idea/
 *.swp
 

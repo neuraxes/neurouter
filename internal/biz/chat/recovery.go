@@ -51,7 +51,7 @@ func (uc *chatUseCase) chatStreamWithRecovery(
 ) iter.Seq2[*entity.ChatEvent, error] {
 	return func(yield func(*entity.ChatEvent, error) bool) {
 		started := false
-		for attempt := 0; attempt < 2; attempt++ {
+		for attempt := range 2 {
 			var attemptErr error
 			for event, err := range repo.ChatStream(ctx, req) {
 				if err != nil {

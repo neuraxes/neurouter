@@ -31,14 +31,34 @@ import (
 
 func TestConvertStatusFromAnthropic(t *testing.T) {
 	Convey("Given various anthropic stop reasons", t, func() {
-		So(convertStatusFromAnthropic(anthropic.StopReasonToolUse), ShouldEqual, v1.ChatStatus_CHAT_STATUS_PENDING_TOOL_USE)
+		So(
+			convertStatusFromAnthropic(anthropic.StopReasonToolUse),
+			ShouldEqual,
+			v1.ChatStatus_CHAT_STATUS_PENDING_TOOL_USE,
+		)
 		So(convertStatusFromAnthropic(anthropic.StopReasonEndTurn), ShouldEqual, v1.ChatStatus_CHAT_STATUS_COMPLETED)
-		So(convertStatusFromAnthropic(anthropic.StopReasonStopSequence), ShouldEqual, v1.ChatStatus_CHAT_STATUS_COMPLETED)
-		So(convertStatusFromAnthropic(anthropic.StopReasonMaxTokens), ShouldEqual, v1.ChatStatus_CHAT_STATUS_REACHED_TOKEN_LIMIT)
+		So(
+			convertStatusFromAnthropic(anthropic.StopReasonStopSequence),
+			ShouldEqual,
+			v1.ChatStatus_CHAT_STATUS_COMPLETED,
+		)
+		So(
+			convertStatusFromAnthropic(anthropic.StopReasonMaxTokens),
+			ShouldEqual,
+			v1.ChatStatus_CHAT_STATUS_REACHED_TOKEN_LIMIT,
+		)
 		So(convertStatusFromAnthropic(anthropic.StopReasonRefusal), ShouldEqual, v1.ChatStatus_CHAT_STATUS_REFUSED)
-		So(convertStatusFromAnthropic(anthropic.StopReasonPauseTurn), ShouldEqual, v1.ChatStatus_CHAT_STATUS_IN_PROGRESS)
+		So(
+			convertStatusFromAnthropic(anthropic.StopReasonPauseTurn),
+			ShouldEqual,
+			v1.ChatStatus_CHAT_STATUS_IN_PROGRESS,
+		)
 		So(convertStatusFromAnthropic(anthropic.StopReason("")), ShouldEqual, v1.ChatStatus_CHAT_STATUS_IN_PROGRESS)
-		So(convertStatusFromAnthropic(anthropic.StopReason("unknown_reason")), ShouldEqual, v1.ChatStatus_CHAT_STATUS_IN_PROGRESS)
+		So(
+			convertStatusFromAnthropic(anthropic.StopReason("unknown_reason")),
+			ShouldEqual,
+			v1.ChatStatus_CHAT_STATUS_IN_PROGRESS,
+		)
 	})
 }
 
@@ -659,7 +679,12 @@ func TestConvertRequestToAnthropic(t *testing.T) {
 			{Role: v1.Role_ROLE_SYSTEM, Contents: []*v1.Content{{Content: v1.NewTextContent("sys")}}},
 			{Role: v1.Role_ROLE_USER, Contents: []*v1.Content{{Content: v1.NewTextContent("hi")}}},
 			{Role: v1.Role_ROLE_MODEL, Contents: []*v1.Content{{Content: v1.NewTextContent("resp")}}},
-			{Role: v1.Role_ROLE_USER, Contents: []*v1.Content{{Content: &v1.Content_Image{Image: &v1.Image{Source: &v1.Image_Url{Url: "https://a.b/c.png"}}}}}},
+			{
+				Role: v1.Role_ROLE_USER,
+				Contents: []*v1.Content{
+					{Content: &v1.Content_Image{Image: &v1.Image{Source: &v1.Image_Url{Url: "https://a.b/c.png"}}}},
+				},
+			},
 		}
 
 		req := &entity.ChatRequest{Id: "req-1", Model: "claude-3", Messages: msgs, Tools: tools}
@@ -669,7 +694,7 @@ func TestConvertRequestToAnthropic(t *testing.T) {
 			out := repo.convertRequestToAnthropic(req)
 
 			Convey("Then system is populated and system message is excluded from messages", func() {
-				So(string(out.Model), ShouldEqual, "claude-3")
+				So(out.Model, ShouldEqual, "claude-3")
 				So(out.System, ShouldHaveLength, 1)
 				So(out.System[0].Text, ShouldEqual, "sys")
 				So(out.Messages, ShouldHaveLength, 3) // all except system
@@ -718,11 +743,14 @@ func TestConvertRequestToAnthropic(t *testing.T) {
 					Type:   v1.ToolType_TOOL_TYPE_CUSTOM,
 					Inputs: []*v1.ToolUse_Input{{Input: &v1.ToolUse_Input_Text{Text: "1+2"}}},
 				}}}}},
-				{Role: v1.Role_ROLE_USER, Contents: []*v1.Content{{Content: &v1.Content_ToolResult{ToolResult: &v1.ToolResult{
-					Id:      "call-1",
-					Type:    v1.ToolType_TOOL_TYPE_CUSTOM,
-					Outputs: []*v1.ToolResult_Output{{Output: &v1.ToolResult_Output_Text{Text: "3"}}},
-				}}}}},
+				{
+					Role: v1.Role_ROLE_USER,
+					Contents: []*v1.Content{{Content: &v1.Content_ToolResult{ToolResult: &v1.ToolResult{
+						Id:      "call-1",
+						Type:    v1.ToolType_TOOL_TYPE_CUSTOM,
+						Outputs: []*v1.ToolResult_Output{{Output: &v1.ToolResult_Output_Text{Text: "3"}}},
+					}}}},
+				},
 				{Role: v1.Role_ROLE_USER, Contents: []*v1.Content{{Content: v1.NewTextContent("Continue")}}},
 			},
 		}
@@ -942,25 +970,37 @@ func TestConvertStreamEventFromAnthropic(t *testing.T) {
 
 		Convey("When receiving content_block_delta variants", func() {
 			// thinking_delta
-			d1 := &anthropic.MessageStreamEventUnion{Type: "content_block_delta", Delta: anthropic.MessageStreamEventUnionDelta{Type: "thinking_delta", Thinking: "let me think"}}
+			d1 := &anthropic.MessageStreamEventUnion{
+				Type:  "content_block_delta",
+				Delta: anthropic.MessageStreamEventUnionDelta{Type: "thinking_delta", Thinking: "let me think"},
+			}
 			r1 := client.convertStreamEventFromAnthropic(d1)
 			So(len(r1), ShouldEqual, 1)
 			So(r1[0].GetContentDelta().GetText(), ShouldEqual, "let me think")
 
 			// signature_delta
-			d1s := &anthropic.MessageStreamEventUnion{Type: "content_block_delta", Delta: anthropic.MessageStreamEventUnionDelta{Type: "signature_delta", Signature: "sig-xyz"}}
+			d1s := &anthropic.MessageStreamEventUnion{
+				Type:  "content_block_delta",
+				Delta: anthropic.MessageStreamEventUnionDelta{Type: "signature_delta", Signature: "sig-xyz"},
+			}
 			r1s := client.convertStreamEventFromAnthropic(d1s)
 			So(len(r1s), ShouldEqual, 1)
 			So(r1s[0].GetContentDelta().GetSignature(), ShouldEqual, "sig-xyz")
 
 			// text_delta
-			d2 := &anthropic.MessageStreamEventUnion{Type: "content_block_delta", Delta: anthropic.MessageStreamEventUnionDelta{Type: "text_delta", Text: "hello"}}
+			d2 := &anthropic.MessageStreamEventUnion{
+				Type:  "content_block_delta",
+				Delta: anthropic.MessageStreamEventUnionDelta{Type: "text_delta", Text: "hello"},
+			}
 			r2 := client.convertStreamEventFromAnthropic(d2)
 			So(len(r2), ShouldEqual, 1)
 			So(r2[0].GetContentDelta().GetText(), ShouldEqual, "hello")
 
 			// input_json_delta
-			d3 := &anthropic.MessageStreamEventUnion{Type: "content_block_delta", Delta: anthropic.MessageStreamEventUnionDelta{Type: "input_json_delta", PartialJSON: "{\"x\":1}"}}
+			d3 := &anthropic.MessageStreamEventUnion{
+				Type:  "content_block_delta",
+				Delta: anthropic.MessageStreamEventUnionDelta{Type: "input_json_delta", PartialJSON: "{\"x\":1}"},
+			}
 			r3 := client.convertStreamEventFromAnthropic(d3)
 			So(len(r3), ShouldEqual, 1)
 			So(r3[0].GetContentDelta().GetToolInputText(), ShouldEqual, "{\"x\":1}")

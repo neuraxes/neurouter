@@ -43,13 +43,21 @@ var MaxTokens = &Fixture{
 			{
 				Role: v1.Role_ROLE_SYSTEM,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("You are a conversion-test assistant. Answer in long, detailed prose.")},
+					{
+						Content: v1.NewTextContent(
+							"You are a conversion-test assistant. Answer in long, detailed prose.",
+						),
+					},
 				},
 			},
 			{
 				Role: v1.Role_ROLE_USER,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("Write a detailed 300-word explanation of how an LLM router balances load across multiple upstream providers, covering probing, ranking, reservation, and rate limiting.")},
+					{
+						Content: v1.NewTextContent(
+							"Write a detailed 300-word explanation of how an LLM router balances load across multiple upstream providers, covering probing, ranking, reservation, and rate limiting.",
+						),
+					},
 				},
 			},
 		},
@@ -62,7 +70,11 @@ var MaxTokens = &Fixture{
 			Id:   "gen-1782736293-pjqokdGS8Qo3GXjW4x9E",
 			Role: v1.Role_ROLE_MODEL,
 			Contents: []*v1.Content{
-				{Content: v1.NewTextContent("A Large Language Model (LLM) router balances the load across multiple upstream providers through a sophisticated process that involves probing, ranking, reservation, and rate limiting. These steps ensure optimized utilization of resources, reduced latency, and improved performance.\n\n**Probing:** The LLM router begins by continuously monitoring the health and performance of")},
+				{
+					Content: v1.NewTextContent(
+						"A Large Language Model (LLM) router balances the load across multiple upstream providers through a sophisticated process that involves probing, ranking, reservation, and rate limiting. These steps ensure optimized utilization of resources, reduced latency, and improved performance.\n\n**Probing:** The LLM router begins by continuously monitoring the health and performance of",
+					),
+				},
 			},
 		},
 		Statistics: &v1.Statistics{

@@ -29,7 +29,7 @@ import (
 
 	"github.com/neuraxes/neurouter/internal/biz/entity"
 	"github.com/neuraxes/neurouter/internal/conf"
-	"github.com/neuraxes/neurouter/internal/data/upstream/openai/mock"
+	"github.com/neuraxes/neurouter/internal/mock/openai"
 )
 
 var mockTestConfig = &conf.OpenAIConfig{
@@ -50,11 +50,16 @@ func jsonMap(data []byte) map[string]any {
 	return m
 }
 
-// mockResponder builds a DoFunc that asserts the outgoing request envelope
-// (method, endpoint, auth and content-type headers), records the request body
-// into captured, and replies with the given response content type and body.
-func mockResponder(endpoint, responseContentType string, responseBody []byte, captured *[]byte) func(*http.Request) (*http.Response, error) {
-	return func(httpReq *http.Request) (*http.Response, error) {
+// setMockResponder configures mockClient.DoFunc to assert the outgoing request
+// envelope (method, endpoint, auth and content-type headers), record the
+// request body into captured, and reply with the given content type and body.
+func setMockResponder(
+	mockClient *mockHTTPClient,
+	endpoint, responseContentType string,
+	responseBody []byte,
+	captured *[]byte,
+) {
+	mockClient.DoFunc = func(httpReq *http.Request) (*http.Response, error) {
 		So(httpReq.Method, ShouldEqual, http.MethodPost)
 		So(httpReq.URL.String(), ShouldEqual, "https://api.openai.com"+endpoint)
 		So(httpReq.Header.Get("Authorization"), ShouldEqual, "Bearer test-key")
@@ -81,11 +86,16 @@ func TestChat(t *testing.T) {
 
 			Convey("When Chat runs the "+fixture.Name+" fixture", func() {
 				mockClient := &mockHTTPClient{}
-				repo, err := newOpenAIUpstreamWithClient(mockTestConfig, mockClient, slog.Default())
-				So(err, ShouldBeNil)
+				repo := newOpenAIUpstreamWithClient(mockTestConfig, mockClient, slog.Default())
 
 				var capturedBody []byte
-				mockClient.DoFunc = mockResponder("/v1/chat/completions", "application/json", fixture.Response, &capturedBody)
+				setMockResponder(
+					mockClient,
+					"/v1/chat/completions",
+					"application/json",
+					fixture.Response,
+					&capturedBody,
+				)
 
 				resp, err := repo.Chat(context.Background(), fixture.ChatRequest)
 				So(err, ShouldBeNil)
@@ -110,11 +120,10 @@ func TestChat(t *testing.T) {
 
 			Convey("When Chat runs the "+fixture.Name+" fixture", func() {
 				mockClient := &mockHTTPClient{}
-				repo, err := newOpenAIUpstreamWithClient(mockResponsesTestConfig, mockClient, slog.Default())
-				So(err, ShouldBeNil)
+				repo := newOpenAIUpstreamWithClient(mockResponsesTestConfig, mockClient, slog.Default())
 
 				var capturedBody []byte
-				mockClient.DoFunc = mockResponder("/v1/responses", "application/json", fixture.Response, &capturedBody)
+				setMockResponder(mockClient, "/v1/responses", "application/json", fixture.Response, &capturedBody)
 
 				resp, err := repo.Chat(context.Background(), fixture.ChatRequest)
 				So(err, ShouldBeNil)
@@ -137,10 +146,9 @@ func TestChat(t *testing.T) {
 				return nil, errors.New("network error")
 			},
 		}
-		repo, err := newOpenAIUpstreamWithClient(mockTestConfig, mockClient, slog.Default())
-		So(err, ShouldBeNil)
+		repo := newOpenAIUpstreamWithClient(mockTestConfig, mockClient, slog.Default())
 
-		_, err = repo.Chat(context.Background(), mock.ToolCall.ChatRequest)
+		_, err := repo.Chat(context.Background(), mock.ToolCall.ChatRequest)
 
 		Convey("Then it should return an error", func() {
 			So(err, ShouldNotBeNil)
@@ -158,11 +166,16 @@ func TestChatStream(t *testing.T) {
 
 			Convey("When ChatStream runs the "+fixture.Name+" fixture", func() {
 				mockClient := &mockHTTPClient{}
-				repo, err := newOpenAIUpstreamWithClient(mockTestConfig, mockClient, slog.Default())
-				So(err, ShouldBeNil)
+				repo := newOpenAIUpstreamWithClient(mockTestConfig, mockClient, slog.Default())
 
 				var capturedBody []byte
-				mockClient.DoFunc = mockResponder("/v1/chat/completions", "text/event-stream", fixture.Response, &capturedBody)
+				setMockResponder(
+					mockClient,
+					"/v1/chat/completions",
+					"text/event-stream",
+					fixture.Response,
+					&capturedBody,
+				)
 
 				seq := repo.ChatStream(context.Background(), fixture.ChatRequest)
 				So(seq, ShouldNotBeNil)
@@ -196,11 +209,10 @@ func TestChatStream(t *testing.T) {
 
 			Convey("When ChatStream runs the "+fixture.Name+" fixture", func() {
 				mockClient := &mockHTTPClient{}
-				repo, err := newOpenAIUpstreamWithClient(mockResponsesTestConfig, mockClient, slog.Default())
-				So(err, ShouldBeNil)
+				repo := newOpenAIUpstreamWithClient(mockResponsesTestConfig, mockClient, slog.Default())
 
 				var capturedBody []byte
-				mockClient.DoFunc = mockResponder("/v1/responses", "text/event-stream", fixture.Response, &capturedBody)
+				setMockResponder(mockClient, "/v1/responses", "text/event-stream", fixture.Response, &capturedBody)
 
 				seq := repo.ChatStream(context.Background(), fixture.ChatRequest)
 				So(seq, ShouldNotBeNil)
@@ -232,8 +244,7 @@ func TestChatStream(t *testing.T) {
 				return nil, errors.New("network error")
 			},
 		}
-		repo, err := newOpenAIUpstreamWithClient(mockTestConfig, mockClient, slog.Default())
-		So(err, ShouldBeNil)
+		repo := newOpenAIUpstreamWithClient(mockTestConfig, mockClient, slog.Default())
 
 		seq := repo.ChatStream(context.Background(), mock.StreamToolCall.ChatRequest)
 		So(seq, ShouldNotBeNil)
@@ -261,8 +272,7 @@ func TestChatStream(t *testing.T) {
 				}, nil
 			},
 		}
-		repo, err := newOpenAIUpstreamWithClient(mockResponsesTestConfig, mockClient, slog.Default())
-		So(err, ShouldBeNil)
+		repo := newOpenAIUpstreamWithClient(mockResponsesTestConfig, mockClient, slog.Default())
 
 		var events []*entity.ChatEvent
 		var gotErr error

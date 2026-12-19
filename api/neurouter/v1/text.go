@@ -25,8 +25,7 @@ func NewTextContent(text string) *Content_Text {
 func (x *ToolUse) GetTextualInput() string {
 	var sb strings.Builder
 	for _, part := range x.GetInputs() {
-		switch input := part.Input.(type) {
-		case *ToolUse_Input_Text:
+		if input, ok := part.Input.(*ToolUse_Input_Text); ok {
 			sb.WriteString(input.Text)
 		}
 	}
@@ -37,8 +36,7 @@ func (x *ToolUse) GetTextualInput() string {
 func (x *ToolResult) GetTextualOutput() string {
 	var sb strings.Builder
 	for _, part := range x.GetOutputs() {
-		switch output := part.Output.(type) {
-		case *ToolResult_Output_Text:
+		if output, ok := part.Output.(*ToolResult_Output_Text); ok {
 			sb.WriteString(output.Text)
 		}
 	}

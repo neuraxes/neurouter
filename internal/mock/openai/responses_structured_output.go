@@ -56,7 +56,13 @@ var ResponsesStructuredOutput = &Fixture{
 							"minItems": 1,
 						},
 					},
-					"required": []string{"severity", "affected_region", "primary_cause", "recommended_action", "signals"},
+					"required": []string{
+						"severity",
+						"affected_region",
+						"primary_cause",
+						"recommended_action",
+						"signals",
+					},
 				}),
 			},
 		},
@@ -64,13 +70,21 @@ var ResponsesStructuredOutput = &Fixture{
 			{
 				Role: v1.Role_ROLE_SYSTEM,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("You are a conversion-test assistant. Return content that conforms to the requested output schema.")},
+					{
+						Content: v1.NewTextContent(
+							"You are a conversion-test assistant. Return content that conforms to the requested output schema.",
+						),
+					},
 				},
 			},
 			{
 				Role: v1.Role_ROLE_USER,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("Classify this router incident: customer traffic is slow in us-east, the OpenAI upstream is rate limited, the Anthropic upstream is healthy, and retry pressure is rising.")},
+					{
+						Content: v1.NewTextContent(
+							"Classify this router incident: customer traffic is slow in us-east, the OpenAI upstream is rate limited, the Anthropic upstream is healthy, and retry pressure is rising.",
+						),
+					},
 				},
 			},
 		},
@@ -91,8 +105,10 @@ var ResponsesStructuredOutput = &Fixture{
 					},
 				},
 				{
-					Id:      "msg_tmp_rudpp42aokh",
-					Content: v1.NewTextContent(`{"severity":"high","affected_region":"us-east","primary_cause":"OpenAI upstream rate limiting causing increased retries and elevated retry pressure","recommended_action":"Investigate and mitigate OpenAI upstream rate limits (coordinate with upstream provider, adjust client rate limits or backoff settings). Throttle nonessential traffic, increase capacity or failover to healthy upstreams where possible, and monitor retry queue depth and latency until retry pressure subsides.","signals":["customer traffic slow in us-east","OpenAI upstream is rate limited","Anthropic upstream healthy","retry pressure rising"]}`),
+					Id: "msg_tmp_rudpp42aokh",
+					Content: v1.NewTextContent(
+						`{"severity":"high","affected_region":"us-east","primary_cause":"OpenAI upstream rate limiting causing increased retries and elevated retry pressure","recommended_action":"Investigate and mitigate OpenAI upstream rate limits (coordinate with upstream provider, adjust client rate limits or backoff settings). Throttle nonessential traffic, increase capacity or failover to healthy upstreams where possible, and monitor retry queue depth and latency until retry pressure subsides.","signals":["customer traffic slow in us-east","OpenAI upstream is rate limited","Anthropic upstream healthy","retry pressure rising"]}`,
+					),
 				},
 			},
 		},

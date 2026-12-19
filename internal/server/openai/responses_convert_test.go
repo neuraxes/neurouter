@@ -23,7 +23,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
-	"github.com/neuraxes/neurouter/internal/data/upstream/openai/mock"
+	"github.com/neuraxes/neurouter/internal/mock/openai"
 )
 
 func TestConvertChatRequestFromOpenAIResponses(t *testing.T) {
@@ -545,7 +545,9 @@ func TestConvertStatusToOpenAIResponses(t *testing.T) {
 		So(incomplete, ShouldBeNil)
 		So(responseError, ShouldBeNil)
 
-		status, incomplete, responseError = convertStatusToOpenAIResponses(v1.ChatStatus_CHAT_STATUS_REACHED_TOKEN_LIMIT)
+		status, incomplete, responseError = convertStatusToOpenAIResponses(
+			v1.ChatStatus_CHAT_STATUS_REACHED_TOKEN_LIMIT,
+		)
 		So(status, ShouldEqual, "incomplete")
 		So(incomplete.Reason, ShouldEqual, "max_output_tokens")
 		So(responseError, ShouldBeNil)

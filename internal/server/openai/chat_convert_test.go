@@ -26,7 +26,6 @@ import (
 
 func TestConvertImageFromOpenAIURL(t *testing.T) {
 	Convey("Given a URL to convert to an image", t, func() {
-
 		Convey("When the URL is a regular HTTP URL", func() {
 			result := convertImageFromOpenAIURL("https://example.com/image.jpg")
 
@@ -77,7 +76,6 @@ func TestConvertImageFromOpenAIURL(t *testing.T) {
 
 func TestConvertDeveloperMessageFromOpenAIChat(t *testing.T) {
 	Convey("Given a developer message to convert", t, func() {
-
 		Convey("When content is a string", func() {
 			m := &openai.ChatCompletionDeveloperMessageParam{
 				Content: openai.ChatCompletionDeveloperMessageParamContentUnion{
@@ -143,7 +141,6 @@ func TestConvertDeveloperMessageFromOpenAIChat(t *testing.T) {
 
 func TestConvertSystemMessageFromOpenAIChat(t *testing.T) {
 	Convey("Given a system message to convert", t, func() {
-
 		Convey("When content is a string", func() {
 			m := &openai.ChatCompletionSystemMessageParam{
 				Content: openai.ChatCompletionSystemMessageParamContentUnion{
@@ -196,7 +193,6 @@ func TestConvertSystemMessageFromOpenAIChat(t *testing.T) {
 
 func TestConvertUserMessageFromOpenAIChat(t *testing.T) {
 	Convey("Given a user message to convert", t, func() {
-
 		Convey("When content is a string", func() {
 			m := &openai.ChatCompletionUserMessageParam{
 				Content: openai.ChatCompletionUserMessageParamContentUnion{
@@ -316,7 +312,6 @@ func TestConvertUserMessageFromOpenAIChat(t *testing.T) {
 
 func TestConvertAssistantMessageFromOpenAIChat(t *testing.T) {
 	Convey("Given an assistant message to convert", t, func() {
-
 		Convey("When content is a string", func() {
 			m := &openai.ChatCompletionAssistantMessageParam{
 				Content: openai.ChatCompletionAssistantMessageParamContentUnion{
@@ -458,7 +453,6 @@ func TestConvertAssistantMessageFromOpenAIChat(t *testing.T) {
 
 func TestConvertToolMessageFromOpenAIChat(t *testing.T) {
 	Convey("Given a tool message to convert", t, func() {
-
 		Convey("When content is a string", func() {
 			m := &openai.ChatCompletionToolMessageParam{
 				ToolCallID: "call-1",
@@ -520,7 +514,6 @@ func TestConvertToolMessageFromOpenAIChat(t *testing.T) {
 
 func TestConvertChatMessageParamFromOpenAIChat(t *testing.T) {
 	Convey("Given a ChatCompletionMessageParamUnion to dispatch", t, func() {
-
 		Convey("When it is a developer message", func() {
 			msg := openai.ChatCompletionMessageParamUnion{
 				OfDeveloper: &openai.ChatCompletionDeveloperMessageParam{
@@ -937,7 +930,6 @@ func TestConvertStatusToOpenAIChat(t *testing.T) {
 
 func TestConvertUsageToOpenAIChat(t *testing.T) {
 	Convey("Given usage statistics to convert", t, func() {
-
 		Convey("When usage is nil", func() {
 			result := convertUsageToOpenAIChat(nil)
 
@@ -981,7 +973,6 @@ func TestConvertUsageToOpenAIChat(t *testing.T) {
 
 func TestConvertChatResponseToOpenAIChat(t *testing.T) {
 	Convey("Given an internal ChatResponse to convert to OpenAI format", t, func() {
-
 		Convey("When converting a response with text content", func() {
 			resp := &v1.ChatResponse{
 				Id:     "req-1",
@@ -1233,7 +1224,6 @@ func TestConvertChatResponseToOpenAIChat(t *testing.T) {
 
 func TestConvertEmbeddingReqFromOpenAI(t *testing.T) {
 	Convey("Given an OpenAI EmbeddingNewParams to convert", t, func() {
-
 		Convey("When input is a single string", func() {
 			req := &openai.EmbeddingNewParams{
 				Model: "text-embedding-3-small",
@@ -1295,7 +1285,6 @@ func TestConvertEmbeddingReqFromOpenAI(t *testing.T) {
 
 func TestConvertEmbeddingRespToOpenAI(t *testing.T) {
 	Convey("Given an internal EmbedResponse to convert", t, func() {
-
 		Convey("When embedding has values", func() {
 			resp := &v1.EmbedResponse{
 				Model:     "text-embedding-3-small",

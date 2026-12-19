@@ -47,7 +47,14 @@ func responsesStreamToolCallChatEvents() []*v1.ChatEvent {
 		id.of(v1.NewContentDeltaTextEvent(1, " lookup")),
 		id.of(v1.NewContentDeltaTextEvent(1, ".")),
 		id.of(v1.NewContentStopEvent(1)),
-		id.of(v1.NewIdentifiedContentStartToolUseEvent("fc_tmp_eunwh2jc6lg", 2, "call_bAClRBNvIDQPvwzKp9A1Xv2c", "get_weather")),
+		id.of(
+			v1.NewIdentifiedContentStartToolUseEvent(
+				"fc_tmp_eunwh2jc6lg",
+				2,
+				"call_bAClRBNvIDQPvwzKp9A1Xv2c",
+				"get_weather",
+			),
+		),
 		id.of(v1.NewContentDeltaToolInputTextEvent(2, "{\"")),
 		id.of(v1.NewContentDeltaToolInputTextEvent(2, "city")),
 		id.of(v1.NewContentDeltaToolInputTextEvent(2, "\":\"")),
@@ -96,13 +103,21 @@ var ResponsesStreamToolCall = &Fixture{
 			{
 				Role: v1.Role_ROLE_SYSTEM,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("You are a conversion-test assistant. First emit exactly one short sentence, then call the weather tool exactly once.")},
+					{
+						Content: v1.NewTextContent(
+							"You are a conversion-test assistant. First emit exactly one short sentence, then call the weather tool exactly once.",
+						),
+					},
 				},
 			},
 			{
 				Role: v1.Role_ROLE_USER,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("First say exactly: Preparing the weather lookup. Then call get_weather for Shanghai on 2025-11-10 using metric units. Do not provide the weather from memory.")},
+					{
+						Content: v1.NewTextContent(
+							"First say exactly: Preparing the weather lookup. Then call get_weather for Shanghai on 2025-11-10 using metric units. Do not provide the weather from memory.",
+						),
+					},
 				},
 			},
 		},

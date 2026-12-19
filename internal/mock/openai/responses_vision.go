@@ -42,13 +42,21 @@ var ResponsesVision = &Fixture{
 			{
 				Role: v1.Role_ROLE_SYSTEM,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("You are a conversion-test assistant. Inspect every image the user supplies and describe it briefly.")},
+					{
+						Content: v1.NewTextContent(
+							"You are a conversion-test assistant. Inspect every image the user supplies and describe it briefly.",
+						),
+					},
 				},
 			},
 			{
 				Role: v1.Role_ROLE_USER,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("The image below is provided as inline base64 data. State its source (base64) and give a one-sentence description of what you see, including any visible logo or shape.")},
+					{
+						Content: v1.NewTextContent(
+							"The image below is provided as inline base64 data. State its source (base64) and give a one-sentence description of what you see, including any visible logo or shape.",
+						),
+					},
 					{
 						Content: &v1.Content_Image{
 							Image: &v1.Image{
@@ -78,9 +86,11 @@ var ResponsesVision = &Fixture{
 				},
 				{
 					Id: "msg_tmp_9wt3kgyj5l",
-					Content: v1.NewTextContent(`Source (base64): data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAnFBMVEUAAAD///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8/ZvTFAAAAMXRSTlMAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMlJicoKSorLC0uLzAxMjM0NwAAAEpJREFUGNNjYGBgYGRkYGBgZmBjYGBgYGBgYGJgYGBkYWBkZGBg6GBkYGBgYGBgYGD4DgkAG4YCgABBgA5FQyS9wAAAABJRU5ErkJggg==
+					Content: v1.NewTextContent(
+						`Source (base64): data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAnFBMVEUAAAD///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8/ZvTFAAAAMXRSTlMAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMlJicoKSorLC0uLzAxMjM0NwAAAEpJREFUGNNjYGBgYGRkYGBgZmBjYGBgYGBgYGJgYGBkYWBkZGBg6GBkYGBgYGBgYGD4DgkAG4YCgABBgA5FQyS9wAAAABJRU5ErkJggg==
 
-One-sentence description: A small square icon showing the OpenAI swirl logo in dark lines on a white background with a thin rounded gray border.`),
+One-sentence description: A small square icon showing the OpenAI swirl logo in dark lines on a white background with a thin rounded gray border.`,
+					),
 				},
 			},
 		},

@@ -43,13 +43,21 @@ var ResponsesText = &Fixture{
 			{
 				Role: v1.Role_ROLE_SYSTEM,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("You are a conversion-test assistant. Follow formatting instructions exactly.")},
+					{
+						Content: v1.NewTextContent(
+							"You are a conversion-test assistant. Follow formatting instructions exactly.",
+						),
+					},
 				},
 			},
 			{
 				Role: v1.Role_ROLE_USER,
 				Contents: []*v1.Content{
-					{Content: v1.NewTextContent("Reply with exactly one sentence: Neurouter successfully routed this Responses API request.")},
+					{
+						Content: v1.NewTextContent(
+							"Reply with exactly one sentence: Neurouter successfully routed this Responses API request.",
+						),
+					},
 				},
 			},
 		},

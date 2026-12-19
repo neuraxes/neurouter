@@ -64,7 +64,7 @@ func NewHTTPServer(
 	tracerProvider trace.TracerProvider,
 	logger *slog.Logger,
 ) *http.Server {
-	var opts = []http.ServerOption{
+	opts := []http.ServerOption{
 		http.Middleware(
 			recovery.Recovery(recovery.WithLogger(logger)),
 			tracing.Server(tracing.WithTracerProvider(tracerProvider)),

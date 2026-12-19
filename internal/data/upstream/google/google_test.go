@@ -109,7 +109,7 @@ func TestChat(t *testing.T) {
 		})
 
 		Convey("When the API call fails with a network error", func() {
-			mockRoundTripper.RoundTripFunc = func(req *http.Request) (*http.Response, error) {
+			mockRoundTripper.RoundTripFunc = func(*http.Request) (*http.Response, error) {
 				return nil, errors.New("network error")
 			}
 
@@ -122,7 +122,7 @@ func TestChat(t *testing.T) {
 		})
 
 		Convey("When the API returns empty candidates", func() {
-			mockRoundTripper.RoundTripFunc = func(req *http.Request) (*http.Response, error) {
+			mockRoundTripper.RoundTripFunc = func(*http.Request) (*http.Response, error) {
 				return &http.Response{
 					StatusCode: http.StatusOK,
 					Header:     http.Header{"Content-Type": []string{"application/json"}},
@@ -200,7 +200,7 @@ func TestChatStream(t *testing.T) {
 		})
 
 		Convey("When the API call fails with a network error", func() {
-			mockRoundTripper.RoundTripFunc = func(req *http.Request) (*http.Response, error) {
+			mockRoundTripper.RoundTripFunc = func(*http.Request) (*http.Response, error) {
 				return nil, errors.New("network error")
 			}
 
@@ -267,7 +267,7 @@ func TestEmbed(t *testing.T) {
 		})
 
 		Convey("When Embed fails with a network error", func() {
-			mockRT.RoundTripFunc = func(req *http.Request) (*http.Response, error) {
+			mockRT.RoundTripFunc = func(*http.Request) (*http.Response, error) {
 				return nil, errors.New("network error")
 			}
 

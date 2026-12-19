@@ -14,7 +14,6 @@ import (
 	"github.com/neuraxes/neurouter/internal/biz/entity"
 	"github.com/neuraxes/neurouter/internal/biz/repository"
 	"github.com/neuraxes/neurouter/internal/conf"
-	"github.com/neuraxes/neurouter/internal/data/limiter/local"
 )
 
 func TestEstimateEmbeddingTokens(t *testing.T) {
@@ -84,7 +83,7 @@ func TestEmbeddingModel_EmbeddingRepo(t *testing.T) {
 func TestEmbeddingModel_RecordUsage(t *testing.T) {
 	Convey("Test embeddingModel RecordUsage", t, func() {
 		Convey("should complete reservations with actual tokens", func() {
-			concurrency := local.NewConcurrencyLimiter(1)
+			concurrency := newFakeRequestLimiter(1)
 			r, _ := concurrency.Reserve()
 
 			m := &embeddingModel{
@@ -105,7 +104,7 @@ func TestEmbeddingModel_RecordUsage(t *testing.T) {
 		})
 
 		Convey("should complete token reservations with actual usage", func() {
-			tpmLimiter := local.NewTPMLimiter(10000)
+			tpmLimiter := newFakeTokenLimiter(10000)
 			r, _ := tpmLimiter.Reserve(500)
 
 			m := &embeddingModel{
@@ -125,7 +124,7 @@ func TestEmbeddingModel_RecordUsage(t *testing.T) {
 		})
 
 		Convey("with zero tokens should still complete reservations", func() {
-			concurrency := local.NewConcurrencyLimiter(1)
+			concurrency := newFakeRequestLimiter(1)
 			r, _ := concurrency.Reserve()
 
 			m := &embeddingModel{
@@ -142,14 +141,13 @@ func TestEmbeddingModel_RecordUsage(t *testing.T) {
 
 			So(concurrency.Probe(), ShouldEqual, 0)
 		})
-
 	})
 }
 
 func TestEmbeddingModel_Close(t *testing.T) {
 	Convey("Test embeddingModel Close", t, func() {
 		Convey("should cancel all unreleased reservations", func() {
-			concurrency := local.NewConcurrencyLimiter(1)
+			concurrency := newFakeRequestLimiter(1)
 			r, _ := concurrency.Reserve()
 
 			m := &embeddingModel{
@@ -166,7 +164,7 @@ func TestEmbeddingModel_Close(t *testing.T) {
 		})
 
 		Convey("should be safe to call after RecordUsage", func() {
-			concurrency := local.NewConcurrencyLimiter(1)
+			concurrency := newFakeRequestLimiter(1)
 			r, _ := concurrency.Reserve()
 
 			m := &embeddingModel{
@@ -320,7 +318,7 @@ func TestElectForEmbedding(t *testing.T) {
 		})
 
 		Convey("should respect limiter during election", func() {
-			concurrency := local.NewConcurrencyLimiter(1)
+			concurrency := newFakeRequestLimiter(1)
 			m := &model{
 				config: &conf.Model{
 					Id:           "ada",

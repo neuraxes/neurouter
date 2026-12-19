@@ -22,7 +22,10 @@ import (
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
 )
 
-func (s *RouterService) ListModel(ctx context.Context, req *v1.ListModelRequest) (resp *v1.ListModelResponse, err error) {
+func (s *RouterService) ListModel(
+	ctx context.Context,
+	_ *v1.ListModelRequest,
+) (resp *v1.ListModelResponse, err error) {
 	if claims, ok := jwt.FromContext(ctx); ok {
 		sub, _ := claims.GetSubject()
 		s.log.InfoContext(ctx, "authenticated with JWT", "subject", sub)
@@ -34,9 +37,7 @@ func (s *RouterService) ListModel(ctx context.Context, req *v1.ListModelRequest)
 	}
 
 	respModels := make([]*v1.ModelSpec, len(models))
-	for i, m := range models {
-		respModels[i] = m
-	}
+	copy(respModels, models)
 
 	resp = &v1.ListModelResponse{
 		Models: respModels,

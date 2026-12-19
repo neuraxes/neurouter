@@ -21,9 +21,9 @@ import (
 )
 
 // ParseImageDataURL parses a data URL (data:<mime>;base64,<data>) without decoding the payload.
-func ParseImageDataURL(url string) (encoded string, mimeType string, err error) {
+func ParseImageDataURL(url string) (encoded, mimeType string, err error) {
 	if !strings.HasPrefix(url, "data:") {
-		return "", "", fmt.Errorf("image data URL must start with data:")
+		return "", "", fmt.Errorf("image data URL must start with %q", "data:")
 	}
 
 	meta, encoded, ok := strings.Cut(url[len("data:"):], ",")
@@ -46,7 +46,7 @@ func EncodeImageDataToURL(data []byte, mimeType string) string {
 
 // EncodeImageBase64ToURL encodes base64 image data and a MIME type into a data
 // URL (data:<mime>;base64,<data>) without decoding and re-encoding the payload.
-func EncodeImageBase64ToURL(encoded string, mimeType string) string {
+func EncodeImageBase64ToURL(encoded, mimeType string) string {
 	if mimeType == "" {
 		mimeType = "application/octet-stream"
 	}
@@ -56,7 +56,10 @@ func EncodeImageBase64ToURL(encoded string, mimeType string) string {
 // InferImageMimeType infers the MIME type from image bytes.
 func InferImageMimeType(data []byte) string {
 	if len(data) >= 8 {
-		if data[0] == 0x89 && data[1] == 0x50 && data[2] == 0x4E && data[3] == 0x47 && data[4] == 0x0D && data[5] == 0x0A && data[6] == 0x1A && data[7] == 0x0A {
+		if data[0] == 0x89 && data[1] == 0x50 && data[2] == 0x4E && data[3] == 0x47 && data[4] == 0x0D &&
+			data[5] == 0x0A &&
+			data[6] == 0x1A &&
+			data[7] == 0x0A {
 			return "image/png"
 		}
 	}
@@ -69,7 +72,8 @@ func InferImageMimeType(data []byte) string {
 		}
 	}
 	if len(data) >= 12 {
-		if data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[8] == 'W' && data[9] == 'E' && data[10] == 'B' && data[11] == 'P' {
+		if data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[8] == 'W' && data[9] == 'E' && data[10] == 'B' &&
+			data[11] == 'P' {
 			return "image/webp"
 		}
 	}

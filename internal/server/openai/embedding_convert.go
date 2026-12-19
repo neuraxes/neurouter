@@ -34,7 +34,7 @@ func convertEmbeddingReqFromOpenAI(req *openai.EmbeddingNewParams) *v1.EmbedRequ
 	}
 
 	return &v1.EmbedRequest{
-		Model:    string(req.Model),
+		Model:    req.Model,
 		Contents: contents,
 	}
 }

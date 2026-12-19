@@ -94,7 +94,7 @@ func convertChatRequestFromOpenAIChat(req *openai.ChatCompletionNewParams) *v1.C
 
 	return &v1.ChatRequest{
 		Session:  req.PromptCacheKey.Value,
-		Model:    string(req.Model),
+		Model:    req.Model,
 		Config:   config,
 		Messages: messages,
 		Tools:    tools,
@@ -326,7 +326,8 @@ func convertChatResponseToOpenAIChat(resp *v1.ChatResponse) *chatCompletionRespo
 					message.Content += c.Text.GetText()
 				}
 			case *v1.Content_ToolUse:
-				if c.ToolUse.GetType() == v1.ToolType_TOOL_TYPE_CUSTOM || c.ToolUse.GetType() == v1.ToolType_TOOL_TYPE_BUILTIN {
+				if c.ToolUse.GetType() == v1.ToolType_TOOL_TYPE_CUSTOM ||
+					c.ToolUse.GetType() == v1.ToolType_TOOL_TYPE_BUILTIN {
 					continue
 				}
 				message.ToolCalls = append(message.ToolCalls, toolCall{

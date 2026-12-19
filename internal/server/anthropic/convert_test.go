@@ -25,7 +25,6 @@ import (
 
 func TestConvertGenerationConfigFromAnthropic(t *testing.T) {
 	Convey("Given an Anthropic request to convert generation config from", t, func() {
-
 		Convey("When MaxTokens is set", func() {
 			req := &anthropic.MessageNewParams{MaxTokens: 4096}
 			config := convertGenerationConfigFromAnthropic(req)
@@ -216,7 +215,6 @@ func TestConvertGenerationConfigFromAnthropic(t *testing.T) {
 
 func TestConvertSystemMessageFromAnthropic(t *testing.T) {
 	Convey("Given Anthropic system blocks", t, func() {
-
 		Convey("When system blocks are empty", func() {
 			result := convertSystemMessageFromAnthropic(nil)
 
@@ -245,7 +243,6 @@ func TestConvertSystemMessageFromAnthropic(t *testing.T) {
 
 func TestConvertMessageFromAnthropicParam(t *testing.T) {
 	Convey("Given an Anthropic message to convert", t, func() {
-
 		Convey("When converting a user message with text", func() {
 			msg := &anthropic.MessageParam{
 				Role: anthropic.MessageParamRoleUser,
@@ -525,7 +522,6 @@ func TestConvertMessageFromAnthropicParam(t *testing.T) {
 
 func TestConvertChatRequestFromAnthropic(t *testing.T) {
 	Convey("Given an Anthropic MessageNewParams request", t, func() {
-
 		Convey("When converting a complete request with system, messages, tools", func() {
 			req := &anthropic.MessageNewParams{
 				Model:     anthropic.Model("claude-3-sonnet"),
@@ -649,14 +645,21 @@ func TestConvertStatusToAnthropic(t *testing.T) {
 		So(convertStatusToAnthropic(v1.ChatStatus_CHAT_STATUS_COMPLETED), ShouldEqual, anthropic.StopReasonEndTurn)
 		So(convertStatusToAnthropic(v1.ChatStatus_CHAT_STATUS_REFUSED), ShouldEqual, anthropic.StopReasonRefusal)
 		So(convertStatusToAnthropic(v1.ChatStatus_CHAT_STATUS_CANCELLED), ShouldEqual, anthropic.StopReasonEndTurn)
-		So(convertStatusToAnthropic(v1.ChatStatus_CHAT_STATUS_PENDING_TOOL_USE), ShouldEqual, anthropic.StopReasonToolUse)
-		So(convertStatusToAnthropic(v1.ChatStatus_CHAT_STATUS_REACHED_TOKEN_LIMIT), ShouldEqual, anthropic.StopReasonMaxTokens)
+		So(
+			convertStatusToAnthropic(v1.ChatStatus_CHAT_STATUS_PENDING_TOOL_USE),
+			ShouldEqual,
+			anthropic.StopReasonToolUse,
+		)
+		So(
+			convertStatusToAnthropic(v1.ChatStatus_CHAT_STATUS_REACHED_TOKEN_LIMIT),
+			ShouldEqual,
+			anthropic.StopReasonMaxTokens,
+		)
 	})
 }
 
 func TestConvertChatResponseToAnthropic(t *testing.T) {
 	Convey("Given an internal ChatResponse to convert to Anthropic format", t, func() {
-
 		Convey("When converting a response with text content", func() {
 			resp := &v1.ChatResponse{
 				Model:  "claude-3-sonnet",
@@ -682,7 +685,7 @@ func TestConvertChatResponseToAnthropic(t *testing.T) {
 			Convey("Then the response should have correct fields", func() {
 				So(string(result.Type), ShouldEqual, "message")
 				So(result.ID, ShouldEqual, "msg-1")
-				So(string(result.Model), ShouldEqual, "claude-3-sonnet")
+				So(result.Model, ShouldEqual, "claude-3-sonnet")
 				So(string(result.Role), ShouldEqual, "assistant")
 				So(result.StopReason, ShouldEqual, anthropic.StopReasonEndTurn)
 				So(result.Content, ShouldHaveLength, 1)
@@ -719,7 +722,7 @@ func TestConvertChatResponseToAnthropic(t *testing.T) {
 			Convey("Then thinking content should have signature", func() {
 				So(string(result.Type), ShouldEqual, "message")
 				So(result.ID, ShouldEqual, "msg-2")
-				So(string(result.Model), ShouldEqual, "claude-3-sonnet")
+				So(result.Model, ShouldEqual, "claude-3-sonnet")
 				So(string(result.Role), ShouldEqual, "assistant")
 				So(result.StopReason, ShouldEqual, anthropic.StopReasonEndTurn)
 				So(result.Content, ShouldHaveLength, 2)
@@ -755,7 +758,7 @@ func TestConvertChatResponseToAnthropic(t *testing.T) {
 			Convey("Then redacted thinking should be emitted correctly", func() {
 				So(string(result.Type), ShouldEqual, "message")
 				So(result.ID, ShouldEqual, "msg-3")
-				So(string(result.Model), ShouldEqual, "claude-3-sonnet")
+				So(result.Model, ShouldEqual, "claude-3-sonnet")
 				So(string(result.Role), ShouldEqual, "assistant")
 				So(result.StopReason, ShouldEqual, anthropic.StopReasonEndTurn)
 				So(result.Content, ShouldHaveLength, 2)
@@ -794,7 +797,7 @@ func TestConvertChatResponseToAnthropic(t *testing.T) {
 			Convey("Then tool_use should be correctly converted", func() {
 				So(string(result.Type), ShouldEqual, "message")
 				So(result.ID, ShouldEqual, "msg-4")
-				So(string(result.Model), ShouldEqual, "claude-3-sonnet")
+				So(result.Model, ShouldEqual, "claude-3-sonnet")
 				So(string(result.Role), ShouldEqual, "assistant")
 				So(result.StopReason, ShouldEqual, anthropic.StopReasonToolUse)
 				So(result.Content, ShouldHaveLength, 1)
@@ -851,7 +854,7 @@ func TestConvertChatResponseToAnthropic(t *testing.T) {
 			Convey("Then all content types should be correctly converted", func() {
 				So(string(result.Type), ShouldEqual, "message")
 				So(result.ID, ShouldEqual, "msg-5")
-				So(string(result.Model), ShouldEqual, "claude-3-sonnet")
+				So(result.Model, ShouldEqual, "claude-3-sonnet")
 				So(string(result.Role), ShouldEqual, "assistant")
 				So(result.StopReason, ShouldEqual, anthropic.StopReasonToolUse)
 				So(result.Content, ShouldHaveLength, 4)
@@ -896,7 +899,7 @@ func TestConvertChatResponseToAnthropic(t *testing.T) {
 			Convey("Then empty text blocks should be skipped", func() {
 				So(string(result.Type), ShouldEqual, "message")
 				So(result.ID, ShouldEqual, "msg-6")
-				So(string(result.Model), ShouldEqual, "claude-3")
+				So(result.Model, ShouldEqual, "claude-3")
 				So(string(result.Role), ShouldEqual, "assistant")
 				So(result.StopReason, ShouldEqual, anthropic.StopReasonEndTurn)
 				So(result.Content, ShouldHaveLength, 1)

@@ -10,7 +10,6 @@ import (
 
 	"github.com/neuraxes/neurouter/internal/biz/entity"
 	"github.com/neuraxes/neurouter/internal/biz/repository"
-	"github.com/neuraxes/neurouter/internal/data/limiter/local"
 )
 
 func TestElectFromCandidates(t *testing.T) {
@@ -31,7 +30,7 @@ func TestElectFromCandidates(t *testing.T) {
 			m := &model{
 				upstreamLimiters: &limiterGroup{
 					requestLimiters: []repository.RequestLimiter{
-						local.NewConcurrencyLimiter(5),
+						newFakeRequestLimiter(5),
 					},
 				},
 				modelLimiters: &limiterGroup{},
@@ -56,7 +55,7 @@ func TestElectFromCandidates(t *testing.T) {
 
 		Convey("should prefer available candidate over exhausted one", func() {
 			// m1: concurrency exhausted
-			m1Concurrency := local.NewConcurrencyLimiter(1)
+			m1Concurrency := newFakeRequestLimiter(1)
 			r, _ := m1Concurrency.Reserve()
 			defer r.Cancel()
 
@@ -72,7 +71,7 @@ func TestElectFromCandidates(t *testing.T) {
 				upstreamLimiters: &limiterGroup{},
 				modelLimiters: &limiterGroup{
 					requestLimiters: []repository.RequestLimiter{
-						local.NewConcurrencyLimiter(5),
+						newFakeRequestLimiter(5),
 					},
 				},
 			}
@@ -87,11 +86,11 @@ func TestElectFromCandidates(t *testing.T) {
 		})
 
 		Convey("should wait and timeout when all candidates have concurrency exhausted", func() {
-			m1Concurrency := local.NewConcurrencyLimiter(1)
+			m1Concurrency := newFakeRequestLimiter(1)
 			r1, _ := m1Concurrency.Reserve()
 			defer r1.Cancel()
 
-			m2Concurrency := local.NewConcurrencyLimiter(1)
+			m2Concurrency := newFakeRequestLimiter(1)
 			r2, _ := m2Concurrency.Reserve()
 			defer r2.Cancel()
 
@@ -117,7 +116,7 @@ func TestElectFromCandidates(t *testing.T) {
 		})
 
 		Convey("should wait and succeed when concurrency becomes available", func() {
-			concurrency := local.NewConcurrencyLimiter(1)
+			concurrency := newFakeRequestLimiter(1)
 			res, _ := concurrency.Reserve()
 
 			m := &model{
@@ -155,7 +154,7 @@ func TestElectFromCandidates(t *testing.T) {
 				upstreamLimiters: &limiterGroup{},
 				modelLimiters: &limiterGroup{
 					requestLimiters: []repository.RequestLimiter{
-						local.NewConcurrencyLimiter(100),
+						newFakeRequestLimiter(100),
 					},
 				},
 			}
@@ -163,7 +162,7 @@ func TestElectFromCandidates(t *testing.T) {
 				upstreamLimiters: &limiterGroup{},
 				modelLimiters: &limiterGroup{
 					requestLimiters: []repository.RequestLimiter{
-						local.NewConcurrencyLimiter(100),
+						newFakeRequestLimiter(100),
 					},
 				},
 			}
@@ -187,18 +186,18 @@ func TestElectFromCandidates(t *testing.T) {
 			m := &model{
 				upstreamLimiters: &limiterGroup{
 					requestLimiters: []repository.RequestLimiter{
-						local.NewConcurrencyLimiter(10),
+						newFakeRequestLimiter(10),
 					},
 					tokenLimiters: []repository.TokenLimiter{
-						local.NewTPMLimiter(100000),
+						newFakeTokenLimiter(100000),
 					},
 				},
 				modelLimiters: &limiterGroup{
 					requestLimiters: []repository.RequestLimiter{
-						local.NewRPMLimiter(500),
+						newFakeRequestLimiter(500),
 					},
 					tokenLimiters: []repository.TokenLimiter{
-						local.NewDailyTokenLimiter(1000000),
+						newFakeTokenLimiter(1000000),
 					},
 				},
 			}
@@ -211,7 +210,7 @@ func TestElectFromCandidates(t *testing.T) {
 		})
 
 		Convey("reservation lifecycle: complete releases concurrency", func() {
-			concurrency := local.NewConcurrencyLimiter(1)
+			concurrency := newFakeRequestLimiter(1)
 			m := &model{
 				upstreamLimiters: &limiterGroup{},
 				modelLimiters: &limiterGroup{
@@ -228,7 +227,7 @@ func TestElectFromCandidates(t *testing.T) {
 		})
 
 		Convey("reservation lifecycle: cancel releases concurrency", func() {
-			concurrency := local.NewConcurrencyLimiter(1)
+			concurrency := newFakeRequestLimiter(1)
 			m := &model{
 				upstreamLimiters: &limiterGroup{},
 				modelLimiters: &limiterGroup{
@@ -246,7 +245,7 @@ func TestElectFromCandidates(t *testing.T) {
 
 		Convey("with shared upstream limiters across multiple models", func() {
 			// Simulate shared upstream limiter (concurrency=2)
-			sharedConcurrency := local.NewConcurrencyLimiter(2)
+			sharedConcurrency := newFakeRequestLimiter(2)
 			sharedGroup := &limiterGroup{
 				requestLimiters: []repository.RequestLimiter{sharedConcurrency},
 			}

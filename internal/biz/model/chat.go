@@ -112,7 +112,8 @@ func (uc *UseCaseImpl) ElectForChat(ctx context.Context, req *v1.ChatRequest) (c
 	var err error
 
 	// If there are matching models, randomly select from them
-	if len(matchingCandidates) > 0 {
+	switch {
+	case len(matchingCandidates) > 0:
 		selected, rs, err = electFromCandidates(ctx, matchingCandidates, estimatedTokens)
 		if err != nil {
 			return nil, err
@@ -123,7 +124,7 @@ func (uc *UseCaseImpl) ElectForChat(ctx context.Context, req *v1.ChatRequest) (c
 			"upstream", selected.upstreamConfig.Name,
 			"model", selected.config.Id,
 		)
-	} else if len(allCandidates) > 0 {
+	case len(allCandidates) > 0:
 		// No matching models, randomly select from all candidates
 		selected, rs, err = electFromCandidates(ctx, allCandidates, estimatedTokens)
 		if err != nil {
@@ -136,7 +137,7 @@ func (uc *UseCaseImpl) ElectForChat(ctx context.Context, req *v1.ChatRequest) (c
 			"model", selected.config.Id,
 			"requested_model", req.Model,
 		)
-	} else {
+	default:
 		return nil, entity.ErrNoUpstream
 	}
 

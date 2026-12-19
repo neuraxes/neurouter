@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/neuraxes/neurouter/internal/biz/repository"
-	"github.com/neuraxes/neurouter/internal/data/limiter/local"
+	"github.com/neuraxes/neurouter/internal/util"
 )
 
 // limiterGroup groups request and token limiters for a single scope (upstream or model level).
@@ -16,21 +16,27 @@ type limiterGroup struct {
 
 // newLimiterGroup creates a limiterGroup from scheduling configuration values.
 // Limiters with zero or negative limits are automatically filtered out (nil return from factory).
-func newLimiterGroup(concurrency, rpm, rpd, tpm, tpd uint64) *limiterGroup {
+func newLimiterGroup(
+	factory repository.LimiterFactory,
+	concurrency, rpm, rpd, tpm, tpd uint64,
+) *limiterGroup {
 	g := &limiterGroup{}
-	if l := local.NewConcurrencyLimiter(int64(concurrency)); l != nil {
+	if factory == nil {
+		return g
+	}
+	if l := factory.NewConcurrencyLimiter(util.ClampInt64(concurrency)); l != nil {
 		g.requestLimiters = append(g.requestLimiters, l)
 	}
-	if l := local.NewRPMLimiter(int64(rpm)); l != nil {
+	if l := factory.NewRPMLimiter(util.ClampInt64(rpm)); l != nil {
 		g.requestLimiters = append(g.requestLimiters, l)
 	}
-	if l := local.NewDailyRequestLimiter(int64(rpd)); l != nil {
+	if l := factory.NewDailyRequestLimiter(util.ClampInt64(rpd)); l != nil {
 		g.requestLimiters = append(g.requestLimiters, l)
 	}
-	if l := local.NewTPMLimiter(int64(tpm)); l != nil {
+	if l := factory.NewTPMLimiter(util.ClampInt64(tpm)); l != nil {
 		g.tokenLimiters = append(g.tokenLimiters, l)
 	}
-	if l := local.NewDailyTokenLimiter(int64(tpd)); l != nil {
+	if l := factory.NewDailyTokenLimiter(util.ClampInt64(tpd)); l != nil {
 		g.tokenLimiters = append(g.tokenLimiters, l)
 	}
 	return g

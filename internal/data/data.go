@@ -17,19 +17,24 @@ package data
 import (
 	"log/slog"
 
+	"github.com/google/wire"
+
 	"github.com/neuraxes/neurouter/internal/conf"
+	"github.com/neuraxes/neurouter/internal/data/limiter/local"
 	"github.com/neuraxes/neurouter/internal/data/telemetry"
 	"github.com/neuraxes/neurouter/internal/data/upstream"
-
-	"github.com/google/wire"
 )
 
-var ProviderSet = wire.NewSet(NewData, upstream.ProviderSet, telemetry.ProviderSet)
+var ProviderSet = wire.NewSet(
+	NewData,
+	local.ProviderSet,
+	upstream.ProviderSet,
+	telemetry.ProviderSet,
+)
 
-type Data struct {
-}
+type Data struct{}
 
-func NewData(c *conf.Data, logger *slog.Logger) (*Data, func(), error) {
+func NewData(_ *conf.Data, logger *slog.Logger) (*Data, func(), error) {
 	cleanup := func() {
 		logger.Info("closing data resources")
 	}

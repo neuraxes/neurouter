@@ -25,7 +25,7 @@ import (
 )
 
 func (s *Server) handleListModels(ctx http.Context) error {
-	m := ctx.Middleware(func(ctx context.Context, req any) (any, error) {
+	m := ctx.Middleware(func(ctx context.Context, _ any) (any, error) {
 		return s.modelSvc.ListModel(ctx, &v1.ListModelRequest{})
 	})
 	r, err := m(ctx, nil)
@@ -58,7 +58,7 @@ func (s *Server) handleShowModel(ctx http.Context) error {
 		return err
 	}
 
-	m := ctx.Middleware(func(ctx context.Context, req any) (any, error) {
+	m := ctx.Middleware(func(ctx context.Context, _ any) (any, error) {
 		return s.modelSvc.ListModel(ctx, &v1.ListModelRequest{})
 	})
 	r, err := m(ctx, nil)
@@ -80,8 +80,7 @@ func (s *Server) handleShowModel(ctx http.Context) error {
 			}
 
 			for _, m := range model.Modalities {
-				switch m {
-				case v1.Modality_MODALITY_IMAGE:
+				if m == v1.Modality_MODALITY_IMAGE {
 					detail.Capabilities = append(detail.Capabilities, "vision")
 				}
 			}
