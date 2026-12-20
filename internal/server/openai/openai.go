@@ -73,7 +73,6 @@ func (s *Server) RegisterRoutes(srv *http.Server) {
 
 	for _, path := range []string{
 		"/models",
-		"/v1/models",
 		"/openai/models",
 		"/openai/v1/models",
 	} {

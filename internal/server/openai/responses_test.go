@@ -115,6 +115,31 @@ func TestHandleResponses(t *testing.T) {
 		})
 	})
 
+	Convey("Given a streaming Responses request that fails before starting", t, func() {
+		upstreamErr := errors.New("upstream unavailable")
+		requestBody := []byte(`{"model":"gpt-5","input":"hello","stream":true}`)
+		server := &Server{chatSvc: &responsesTestChatServer{
+			chatStreamFunc: func(*v1.ChatRequest, v1.Chat_ChatStreamServer) error {
+				return upstreamErr
+			},
+		}}
+		req, err := http.NewRequestWithContext(
+			context.Background(),
+			http.MethodPost,
+			"/v1/responses",
+			bytes.NewReader(requestBody),
+		)
+		So(err, ShouldBeNil)
+
+		httpCtx := newResponsesTestHTTPContext(req)
+		err = server.handleResponses(httpCtx)
+
+		Convey("Then the error is returned without setting SSE headers", func() {
+			So(errors.Is(err, upstreamErr), ShouldBeTrue)
+			So(httpCtx.headers.Get("Content-Type"), ShouldBeEmpty)
+		})
+	})
+
 	Convey("Given a streaming Responses request that fails after starting", t, func() {
 		requestBody := []byte(`{"model":"gpt-5","input":"hello","stream":true}`)
 		server := &Server{chatSvc: &responsesTestChatServer{

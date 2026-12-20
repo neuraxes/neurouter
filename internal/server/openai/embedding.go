@@ -17,32 +17,32 @@ package openai
 import (
 	"context"
 	"encoding/json"
-	"io"
 
+	kratoserrors "github.com/go-kratos/kratos/v3/errors"
 	"github.com/go-kratos/kratos/v3/transport/http"
 	"github.com/openai/openai-go/v3"
 
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
+	"github.com/neuraxes/neurouter/internal/server/shared"
 )
 
 func (s *Server) handleEmbedding(httpCtx http.Context) error {
-	requestBody, err := io.ReadAll(httpCtx.Request().Body)
-	if err != nil {
-		return err
-	}
+	m := httpCtx.Middleware(func(ctx context.Context, _ any) (any, error) {
+		requestBody, err := shared.ReadRequestBody(httpCtx)
+		if err != nil {
+			return nil, err
+		}
 
-	var openAIReq openai.EmbeddingNewParams
-	err = json.Unmarshal(requestBody, &openAIReq)
-	if err != nil {
-		return err
-	}
+		var openAIReq openai.EmbeddingNewParams
+		if err := json.Unmarshal(requestBody, &openAIReq); err != nil {
+			return nil, kratoserrors.BadRequest("CODEC", err.Error())
+		}
 
-	req := convertEmbeddingReqFromOpenAI(&openAIReq)
-
-	m := httpCtx.Middleware(func(ctx context.Context, req any) (any, error) {
-		return s.embedSvc.Embed(ctx, req.(*v1.EmbedRequest))
+		req := convertEmbeddingReqFromOpenAI(&openAIReq)
+		return s.embedSvc.Embed(ctx, req)
 	})
-	resp, err := m(httpCtx, req)
+
+	resp, err := m(httpCtx, nil)
 	if err != nil {
 		return err
 	}

@@ -18,10 +18,13 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
 
+	kratoserrors "github.com/go-kratos/kratos/v3/errors"
 	"github.com/go-kratos/kratos/v3/middleware"
 	kratoshttp "github.com/go-kratos/kratos/v3/transport/http"
 	. "github.com/smartystreets/goconvey/convey"
@@ -77,6 +80,7 @@ type mockHTTPContext struct {
 	statusCode int
 	headers    http.Header
 	respBody   bytes.Buffer
+	middleware middleware.Middleware
 }
 
 func newMockHTTPContext(req *http.Request) *mockHTTPContext {
@@ -95,6 +99,9 @@ func (t *mockHTTPContext) Response() kratoshttp.ResponseWriter {
 }
 
 func (t *mockHTTPContext) Middleware(handler middleware.Handler) middleware.Handler {
+	if t.middleware != nil {
+		return t.middleware(handler)
+	}
 	return handler
 }
 
@@ -217,7 +224,108 @@ func TestChatStream(t *testing.T) {
 			})
 		}
 	})
+
+	Convey("Given middleware and streaming error edge cases", t, func() {
+		Convey("When middleware rejects an unauthenticated request", func() {
+			authErr := kratoserrors.Unauthorized("UNAUTHORIZED", "missing token")
+			bodyRead := false
+			req, err := http.NewRequestWithContext(
+				context.Background(),
+				http.MethodPost,
+				"/v1/messages",
+				io.NopCloser(readFunc(func([]byte) (int, error) {
+					bodyRead = true
+					return 0, io.EOF
+				})),
+			)
+			So(err, ShouldBeNil)
+			req.Header.Set("Accept", "text/event-stream")
+
+			ctx := newMockHTTPContext(req)
+			ctx.middleware = func(middleware.Handler) middleware.Handler {
+				return func(context.Context, any) (any, error) {
+					return nil, authErr
+				}
+			}
+
+			srv := &Server{chatSvc: &mockChatServer{}}
+			err = srv.handleMessageCompletion(ctx)
+			So(errors.Is(err, authErr), ShouldBeTrue)
+			So(bodyRead, ShouldBeFalse)
+			So(ctx.headers.Get("Content-Type"), ShouldBeEmpty)
+		})
+
+		Convey("When a streaming request fails before emitting any event", func() {
+			upstreamErr := errors.New("upstream unavailable")
+			srv := &Server{
+				chatSvc: &mockChatServer{
+					chatStreamFunc: func(*v1.ChatRequest, v1.Chat_ChatStreamServer) error {
+						return upstreamErr
+					},
+				},
+			}
+			req, err := http.NewRequestWithContext(
+				context.Background(),
+				http.MethodPost,
+				"/v1/messages",
+				bytes.NewBufferString(`{"model":"claude-sonnet-4","max_tokens":16,"stream":true,"messages":[]}`),
+			)
+			So(err, ShouldBeNil)
+
+			ctx := newMockHTTPContext(req)
+			err = srv.handleMessageCompletion(ctx)
+			So(errors.Is(err, upstreamErr), ShouldBeTrue)
+			So(ctx.headers.Get("Content-Type"), ShouldBeEmpty)
+		})
+
+		Convey("When a streaming request fails after emitting an event", func() {
+			upstreamErr := errors.New("stream broken")
+			var observedErr error
+			srv := &Server{
+				chatSvc: &mockChatServer{
+					chatStreamFunc: func(_ *v1.ChatRequest, stream v1.Chat_ChatStreamServer) error {
+						if err := stream.Send(
+							v1.NewChatEvent("req-1", v1.NewMessageStartEvent("msg-1", "claude-sonnet-4")),
+						); err != nil {
+							return err
+						}
+						return upstreamErr
+					},
+				},
+			}
+			req, err := http.NewRequestWithContext(
+				context.Background(),
+				http.MethodPost,
+				"/v1/messages",
+				bytes.NewBufferString(`{"model":"claude-sonnet-4","max_tokens":16,"stream":true,"messages":[]}`),
+			)
+			So(err, ShouldBeNil)
+
+			ctx := newMockHTTPContext(req)
+			ctx.middleware = func(next middleware.Handler) middleware.Handler {
+				return func(c context.Context, r any) (any, error) {
+					out, mwErr := next(c, r)
+					observedErr = mwErr
+					return out, mwErr
+				}
+			}
+
+			err = srv.handleMessageCompletion(ctx)
+			So(errors.Is(observedErr, upstreamErr), ShouldBeTrue)
+			So(err, ShouldBeNil)
+			So(ctx.headers.Get("Content-Type"), ShouldEqual, "text/event-stream")
+			events := parseSSEEvents(ctx.respBody.String())
+			So(events, ShouldHaveLength, 2)
+			So(events[1].event, ShouldEqual, "error")
+			So(events[1].data, ShouldContainSubstring, `"type":"api_error"`)
+			So(events[1].data, ShouldContainSubstring, `"message":"stream broken"`)
+		})
+	})
 }
+
+type readFunc func([]byte) (int, error)
+
+func (f readFunc) Read(p []byte) (int, error) { return f(p) }
 
 func assertChatRequestEquality(actual, expected *v1.ChatRequest) {
 	actualClone := proto.Clone(actual).(*v1.ChatRequest)

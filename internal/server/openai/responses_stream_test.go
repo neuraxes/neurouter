@@ -28,6 +28,7 @@ import (
 	. "github.com/smartystreets/goconvey/convey"
 
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
+	"github.com/neuraxes/neurouter/internal/server/shared"
 )
 
 type responsesTestResponseWriter struct {
@@ -56,6 +57,7 @@ type responsesTestHTTPContext struct {
 	headers    http.Header
 	body       bytes.Buffer
 	writer     *responsesTestResponseWriter
+	middleware middleware.Middleware
 }
 
 func newResponsesTestHTTPContext(request ...*http.Request) *responsesTestHTTPContext {
@@ -76,6 +78,9 @@ func (c *responsesTestHTTPContext) Response() kratoshttp.ResponseWriter {
 }
 
 func (c *responsesTestHTTPContext) Middleware(handler middleware.Handler) middleware.Handler {
+	if c.middleware != nil {
+		return c.middleware(handler)
+	}
 	return handler
 }
 
@@ -115,8 +120,8 @@ func TestResponsesStreamServer(t *testing.T) {
 	Convey("Given native reasoning, text, and tool stream events", t, func() {
 		httpCtx := newResponsesTestHTTPContext()
 		server := &responsesStreamServer{
-			ctx:     context.Background(),
-			httpCtx: httpCtx,
+			ctx: context.Background(),
+			sse: shared.NewSSEWriter(httpCtx, false),
 		}
 
 		for _, event := range []*v1.ChatEvent{
@@ -252,8 +257,8 @@ func TestResponsesStreamServer(t *testing.T) {
 	Convey("Given two text blocks sharing one item id", t, func() {
 		httpCtx := newResponsesTestHTTPContext()
 		server := &responsesStreamServer{
-			ctx:     context.Background(),
-			httpCtx: httpCtx,
+			ctx: context.Background(),
+			sse: shared.NewSSEWriter(httpCtx, false),
 		}
 
 		for _, event := range []*v1.ChatEvent{
@@ -312,8 +317,8 @@ func TestResponsesStreamServer(t *testing.T) {
 	Convey("Given two reasoning blocks sharing one item id", t, func() {
 		httpCtx := newResponsesTestHTTPContext()
 		server := &responsesStreamServer{
-			ctx:     context.Background(),
-			httpCtx: httpCtx,
+			ctx: context.Background(),
+			sse: shared.NewSSEWriter(httpCtx, false),
 		}
 
 		for _, event := range []*v1.ChatEvent{
@@ -374,8 +379,8 @@ func TestResponsesStreamServer(t *testing.T) {
 	Convey("Given native custom tool input events", t, func() {
 		httpCtx := newResponsesTestHTTPContext()
 		server := &responsesStreamServer{
-			ctx:     context.Background(),
-			httpCtx: httpCtx,
+			ctx: context.Background(),
+			sse: shared.NewSSEWriter(httpCtx, false),
 		}
 
 		for _, event := range []*v1.ChatEvent{
@@ -430,8 +435,8 @@ func TestResponsesStreamServer(t *testing.T) {
 	Convey("Given a native builtin tool call between text blocks", t, func() {
 		httpCtx := newResponsesTestHTTPContext()
 		server := &responsesStreamServer{
-			ctx:     context.Background(),
-			httpCtx: httpCtx,
+			ctx: context.Background(),
+			sse: shared.NewSSEWriter(httpCtx, false),
 		}
 
 		for _, event := range []*v1.ChatEvent{
@@ -471,8 +476,8 @@ func TestResponsesStreamServer(t *testing.T) {
 	Convey("Given a reasoning snapshot without an item id", t, func() {
 		httpCtx := newResponsesTestHTTPContext()
 		server := &responsesStreamServer{
-			ctx:     context.Background(),
-			httpCtx: httpCtx,
+			ctx: context.Background(),
+			sse: shared.NewSSEWriter(httpCtx, false),
 		}
 
 		for _, event := range []*v1.ChatEvent{

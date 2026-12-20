@@ -17,11 +17,12 @@ package ollama
 import (
 	"context"
 	"encoding/json"
-	"io"
 
+	kratoserrors "github.com/go-kratos/kratos/v3/errors"
 	"github.com/go-kratos/kratos/v3/transport/http"
 
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
+	"github.com/neuraxes/neurouter/internal/server/shared"
 )
 
 func (s *Server) handleListModels(ctx http.Context) error {
@@ -47,19 +48,18 @@ func (s *Server) handleListModels(ctx http.Context) error {
 }
 
 func (s *Server) handleShowModel(ctx http.Context) error {
-	requestBody, err := io.ReadAll(ctx.Request().Body)
-	if err != nil {
-		return err
-	}
+	var showModelReq ShowModelReq
+	m := ctx.Middleware(func(c context.Context, _ any) (any, error) {
+		requestBody, err := shared.ReadRequestBody(ctx)
+		if err != nil {
+			return nil, err
+		}
 
-	showModelReq := ShowModelReq{}
-	err = json.Unmarshal(requestBody, &showModelReq)
-	if err != nil {
-		return err
-	}
+		if err := json.Unmarshal(requestBody, &showModelReq); err != nil {
+			return nil, kratoserrors.BadRequest("CODEC", err.Error())
+		}
 
-	m := ctx.Middleware(func(ctx context.Context, _ any) (any, error) {
-		return s.modelSvc.ListModel(ctx, &v1.ListModelRequest{})
+		return s.modelSvc.ListModel(c, &v1.ListModelRequest{})
 	})
 	r, err := m(ctx, nil)
 	if err != nil {

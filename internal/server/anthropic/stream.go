@@ -15,51 +15,23 @@
 package anthropic
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 
 	"github.com/anthropics/anthropic-sdk-go"
-	"github.com/go-kratos/kratos/v3/transport/http"
 
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
+	"github.com/neuraxes/neurouter/internal/server/shared"
 )
 
 type messageStreamServer struct {
 	v1.Chat_ChatStreamServer
 	ctx         context.Context
-	httpCtx     http.Context
-	buffer      *bytes.Buffer
+	sse         *shared.SSEWriter
 	blockPhases map[uint32]v1.ContentPhase
 }
 
 func (s *messageStreamServer) Context() context.Context {
 	return s.ctx
-}
-
-func (s *messageStreamServer) sendEvent(event string, eventData []byte) (err error) {
-	data := []byte("event: " + event + "\ndata: ")
-	data = append(data, eventData...)
-	data = append(data, '\n', '\n')
-
-	if s.buffer != nil {
-		s.buffer.Write(data)
-	}
-
-	_, err = s.httpCtx.Response().Write(data)
-	if err != nil {
-		return err
-	}
-	s.httpCtx.Response().(http.Flusher).Flush()
-	return
-}
-
-func (s *messageStreamServer) sendJSONEvent(event string, v any) (err error) {
-	data, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	return s.sendEvent(event, data)
 }
 
 func (s *messageStreamServer) Send(event *v1.ChatEvent) error {
@@ -95,7 +67,7 @@ func (s *messageStreamServer) Send(event *v1.ChatEvent) error {
 			},
 			Usage: usage,
 		}
-		return s.sendJSONEvent("message_delta", deltaEvent)
+		return s.sse.WriteJSONEvent("message_delta", deltaEvent)
 	}
 
 	return nil
@@ -113,7 +85,7 @@ func (s *messageStreamServer) startMessage(start *v1.MessageStart, usage *v1.Usa
 	if usage != nil {
 		event.Message.Usage = convertUsageToAnthropic(usage)
 	}
-	return s.sendJSONEvent("message_start", event)
+	return s.sse.WriteJSONEvent("message_start", event)
 }
 
 func (s *messageStreamServer) startContentBlock(start *v1.ContentStart) error {
@@ -135,7 +107,7 @@ func (s *messageStreamServer) startContentBlock(start *v1.ContentStart) error {
 		contentBlock.ID = c.ToolUse.GetId()
 		contentBlock.Name = c.ToolUse.GetName()
 	}
-	return s.sendJSONEvent("content_block_start", anthropic.ContentBlockStartEvent{
+	return s.sse.WriteJSONEvent("content_block_start", anthropic.ContentBlockStartEvent{
 		Index:        int64(start.GetIndex()),
 		ContentBlock: contentBlock,
 	})
@@ -154,12 +126,12 @@ func (s *messageStreamServer) deltaContentBlock(delta *v1.ContentDelta) error {
 			deltaUnion.Type = "text_delta"
 			deltaUnion.Text = d.Text
 		}
-		return s.sendJSONEvent("content_block_delta", anthropic.ContentBlockDeltaEvent{
+		return s.sse.WriteJSONEvent("content_block_delta", anthropic.ContentBlockDeltaEvent{
 			Index: index,
 			Delta: deltaUnion,
 		})
 	case *v1.ContentDelta_Signature:
-		return s.sendJSONEvent("content_block_delta", anthropic.ContentBlockDeltaEvent{
+		return s.sse.WriteJSONEvent("content_block_delta", anthropic.ContentBlockDeltaEvent{
 			Index: index,
 			Delta: anthropic.RawContentBlockDeltaUnion{
 				Type:      "signature_delta",
@@ -167,7 +139,7 @@ func (s *messageStreamServer) deltaContentBlock(delta *v1.ContentDelta) error {
 			},
 		})
 	case *v1.ContentDelta_ToolInputText:
-		return s.sendJSONEvent("content_block_delta", anthropic.ContentBlockDeltaEvent{
+		return s.sse.WriteJSONEvent("content_block_delta", anthropic.ContentBlockDeltaEvent{
 			Index: index,
 			Delta: anthropic.RawContentBlockDeltaUnion{
 				Type:        "input_json_delta",
@@ -183,7 +155,7 @@ func (s *messageStreamServer) snapshotContentBlock(content *v1.Content) error {
 
 	switch c := content.Content.(type) {
 	case *v1.Content_Opaque:
-		if err := s.sendJSONEvent("content_block_start", anthropic.ContentBlockStartEvent{
+		if err := s.sse.WriteJSONEvent("content_block_start", anthropic.ContentBlockStartEvent{
 			Index: int64(index),
 			ContentBlock: anthropic.ContentBlockStartEventContentBlockUnion{
 				Type: "redacted_thinking",
@@ -206,10 +178,23 @@ func (s *messageStreamServer) sendContentBlockStopEvent(index uint32) error {
 	event := anthropic.ContentBlockStopEvent{
 		Index: int64(index),
 	}
-	return s.sendJSONEvent("content_block_stop", event)
+	return s.sse.WriteJSONEvent("content_block_stop", event)
 }
 
 func (s *messageStreamServer) sendMessageStopEvent() error {
 	event := anthropic.MessageStopEvent{}
-	return s.sendJSONEvent("message_stop", event)
+	return s.sse.WriteJSONEvent("message_stop", event)
+}
+
+func (s *messageStreamServer) fail(err error) error {
+	if !s.sse.Started() {
+		return nil
+	}
+	return s.sse.WriteJSONEvent("error", map[string]any{
+		"type": "error",
+		"error": map[string]any{
+			"type":    "api_error",
+			"message": err.Error(),
+		},
+	})
 }

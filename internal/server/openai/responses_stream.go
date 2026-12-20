@@ -15,16 +15,14 @@
 package openai
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"strings"
 	"time"
 
-	"github.com/go-kratos/kratos/v3/transport/http"
 	"github.com/openai/openai-go/v3/responses"
 
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
+	"github.com/neuraxes/neurouter/internal/server/shared"
 )
 
 type responsesStreamBlockKind uint8
@@ -47,9 +45,8 @@ type responsesStreamBlock struct {
 
 type responsesStreamServer struct {
 	v1.Chat_ChatStreamServer
-	ctx     context.Context
-	httpCtx http.Context
-	buffer  *bytes.Buffer
+	ctx context.Context
+	sse *shared.SSEWriter
 
 	sequenceNumber  int64
 	nextOutputIndex int64
@@ -494,7 +491,7 @@ func (s *responsesStreamServer) handleMessageStop(stop *v1.MessageStop) error {
 }
 
 func (s *responsesStreamServer) fail(err error) error {
-	if s.sequenceNumber == 0 || s.terminated {
+	if !s.sse.Started() || s.terminated {
 		return nil
 	}
 	if flushErr := s.flushPendingItems(); flushErr != nil {
@@ -573,28 +570,7 @@ func (s *responsesStreamServer) writeEvent(eventType string, payload map[string]
 	payload["sequence_number"] = s.sequenceNumber
 	s.sequenceNumber++
 
-	encoded, err := json.Marshal(payload)
-	if err != nil {
-		return err
-	}
-
-	data := make([]byte, 0, len(eventType)+len(encoded)+16)
-	data = append(data, "event: "...)
-	data = append(data, eventType...)
-	data = append(data, '\n')
-	data = append(data, "data: "...)
-	data = append(data, encoded...)
-	data = append(data, '\n', '\n')
-	if s.buffer != nil {
-		_, _ = s.buffer.Write(data)
-	}
-	if _, err = s.httpCtx.Response().Write(data); err != nil {
-		return err
-	}
-	if flusher, ok := s.httpCtx.Response().(http.Flusher); ok {
-		flusher.Flush()
-	}
-	return nil
+	return s.sse.WriteJSONEvent(eventType, payload)
 }
 
 func (s *responsesStreamServer) allocateOutputIndex() int64 {

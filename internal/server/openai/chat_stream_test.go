@@ -23,6 +23,7 @@ import (
 	"github.com/tidwall/gjson"
 
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
+	"github.com/neuraxes/neurouter/internal/server/shared"
 )
 
 func TestChatCompletionStreamServer(t *testing.T) {
@@ -37,7 +38,10 @@ func TestChatCompletionStreamServer(t *testing.T) {
 
 	streamChunks := func(events []*v1.ChatEvent) []string {
 		httpCtx := newResponsesTestHTTPContext()
-		server := &chatCompletionStreamServer{ctx: context.Background(), httpCtx: httpCtx}
+		server := &chatCompletionStreamServer{
+			ctx: context.Background(),
+			sse: shared.NewSSEWriter(httpCtx, false),
+		}
 		for _, event := range events {
 			So(server.Send(event), ShouldBeNil)
 		}

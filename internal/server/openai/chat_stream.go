@@ -15,13 +15,10 @@
 package openai
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-
-	"github.com/go-kratos/kratos/v3/transport/http"
 
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
+	"github.com/neuraxes/neurouter/internal/server/shared"
 )
 
 // contentBlockState tracks how deltas for an open content block map to the
@@ -34,9 +31,8 @@ type contentBlockState struct {
 
 type chatCompletionStreamServer struct {
 	v1.Chat_ChatStreamServer
-	ctx     context.Context
-	httpCtx http.Context
-	buffer  *bytes.Buffer
+	ctx context.Context
+	sse *shared.SSEWriter
 
 	id        string
 	model     string
@@ -80,24 +76,7 @@ func (c *chatCompletionStreamServer) writeChunk(chunk *chatCompletionChunk) erro
 		chunk.Choices = []chatCompletionChunkChoice{}
 	}
 
-	chunkJSON, err := json.Marshal(chunk)
-	if err != nil {
-		return err
-	}
-
-	data := append([]byte("data: "), chunkJSON...)
-	data = append(data, '\n', '\n')
-
-	if c.buffer != nil {
-		c.buffer.Write(data)
-	}
-
-	_, err = c.httpCtx.Response().Write(data)
-	if err != nil {
-		return err
-	}
-	c.httpCtx.Response().(http.Flusher).Flush()
-	return nil
+	return c.sse.WriteJSONData(chunk)
 }
 
 func (c *chatCompletionStreamServer) writeUsageChunk() error {
@@ -247,14 +226,17 @@ func (c *chatCompletionStreamServer) Send(event *v1.ChatEvent) error {
 }
 
 func (c *chatCompletionStreamServer) sendDone() error {
-	data := []byte("data: [DONE]\n\n")
-	if c.buffer != nil {
-		c.buffer.Write(data)
+	return c.sse.WriteData([]byte("[DONE]"))
+}
+
+func (c *chatCompletionStreamServer) fail(err error) error {
+	if !c.sse.Started() {
+		return nil
 	}
-	_, err := c.httpCtx.Response().Write(data)
-	if err != nil {
-		return err
-	}
-	c.httpCtx.Response().(http.Flusher).Flush()
-	return nil
+	return c.sse.WriteJSONData(map[string]any{
+		"error": map[string]any{
+			"message": err.Error(),
+			"type":    "server_error",
+		},
+	})
 }

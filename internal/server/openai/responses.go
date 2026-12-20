@@ -15,64 +15,52 @@
 package openai
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"io"
 
+	kratoserrors "github.com/go-kratos/kratos/v3/errors"
 	"github.com/go-kratos/kratos/v3/transport/http"
 	"github.com/tidwall/gjson"
 
-	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
+	"github.com/neuraxes/neurouter/internal/server/shared"
 	"github.com/neuraxes/neurouter/internal/util"
 )
 
-func (s *Server) handleResponses(httpCtx http.Context) (err error) {
-	requestBody, err := io.ReadAll(httpCtx.Request().Body)
-	if err != nil {
-		return err
-	}
+func (s *Server) handleResponses(httpCtx http.Context) error {
+	var (
+		responseBody []byte
+		streamServer *responsesStreamServer
+	)
 
-	req, err := convertChatRequestFromOpenAIResponses(requestBody)
-	if err != nil {
-		return err
-	}
+	m := httpCtx.Middleware(func(ctx context.Context, _ any) (any, error) {
+		requestBody, err := shared.ReadRequestBody(httpCtx)
+		if err != nil {
+			return nil, err
+		}
 
-	if gjson.GetBytes(requestBody, "stream").Bool() {
-		httpCtx.Response().Header().Set("Content-Type", "text/event-stream")
-		httpCtx.Response().Header().Set("Cache-Control", "no-cache")
-		httpCtx.Response().Header().Set("Connection", "keep-alive")
+		req, err := convertChatRequestFromOpenAIResponses(requestBody)
+		if err != nil {
+			return nil, kratoserrors.BadRequest("CODEC", err.Error())
+		}
 
-		var streamServer *responsesStreamServer
-		middleware := httpCtx.Middleware(func(ctx context.Context, req any) (any, error) {
-			util.EmitEvent(ctx, s.otelLogger, util.EventServerReqReceived, requestBody)
+		util.EmitEvent(ctx, s.otelLogger, util.EventServerReqReceived, requestBody)
+
+		if gjson.GetBytes(requestBody, "stream").Bool() {
 			streamServer = &responsesStreamServer{
-				ctx:     ctx,
-				httpCtx: httpCtx,
+				ctx: ctx,
+				sse: shared.NewSSEWriter(httpCtx, s.otelLogger != nil),
 			}
-			if s.otelLogger != nil {
-				streamServer.buffer = &bytes.Buffer{}
-			}
-			err := s.chatSvc.ChatStream(req.(*v1.ChatRequest), streamServer)
+			err := s.chatSvc.ChatStream(req, streamServer)
 			if err != nil {
 				_ = streamServer.fail(err)
 			}
 			if s.otelLogger != nil {
-				util.EmitEvent(ctx, s.otelLogger, util.EventServerRespSent, streamServer.buffer.Bytes())
+				util.EmitEvent(ctx, s.otelLogger, util.EventServerRespSent, streamServer.sse.Bytes())
 			}
 			return nil, err
-		})
-		_, err = middleware(httpCtx, req)
-		if streamServer != nil && streamServer.sequenceNumber > 0 {
-			return nil
 		}
-		return err
-	}
 
-	var responseBody []byte
-	middleware := httpCtx.Middleware(func(ctx context.Context, req any) (any, error) {
-		util.EmitEvent(ctx, s.otelLogger, util.EventServerReqReceived, requestBody)
-		resp, err := s.chatSvc.Chat(ctx, req.(*v1.ChatRequest))
+		resp, err := s.chatSvc.Chat(ctx, req)
 		if err != nil {
 			return nil, err
 		}
@@ -83,8 +71,16 @@ func (s *Server) handleResponses(httpCtx http.Context) (err error) {
 		util.EmitEvent(ctx, s.otelLogger, util.EventServerRespSent, responseBody)
 		return resp, nil
 	})
-	if _, err := middleware(httpCtx, req); err != nil {
+
+	if _, err := m(httpCtx, nil); err != nil {
+		if streamServer != nil && streamServer.sse.Started() {
+			return nil
+		}
 		return err
 	}
+	if streamServer != nil {
+		return nil
+	}
+
 	return httpCtx.Blob(200, "application/json", responseBody)
 }

@@ -36,6 +36,7 @@ func (s *RouterService) Embed(ctx context.Context, req *v1.EmbedRequest) (resp *
 
 	resp = &v1.EmbedResponse{
 		Id:        r.Id,
+		Model:     r.Model,
 		Embedding: r.Embedding,
 	}
 	return

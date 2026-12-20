@@ -170,6 +170,7 @@ func (r *upstream) Embed(ctx context.Context, req *entity.EmbedRequest) (resp *e
 
 	resp = &entity.EmbedResponse{
 		Id:        req.Id,
+		Model:     req.Model,
 		Embedding: googleResp.Embeddings[0].Values,
 	}
 	return
