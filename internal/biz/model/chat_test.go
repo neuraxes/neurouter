@@ -3,7 +3,6 @@ package model
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"testing"
 	"time"
 
@@ -343,10 +342,7 @@ func makeModel(id, upstreamID string, capabilities []conf.Capability) *model {
 func TestElectForChat(t *testing.T) {
 	Convey("Test ElectForChat", t, func() {
 		Convey("with no models should return error", func() {
-			uc := &UseCaseImpl{
-				models: nil,
-				log:    slog.Default(),
-			}
+			uc := newTestUseCase(nil, nil)
 			_, err := uc.ElectForChat(context.Background(), &v1.ChatRequest{Model: "test"})
 			So(err, ShouldNotBeNil)
 			So(errors.Is(err, entity.ErrNoUpstream), ShouldBeTrue)
@@ -354,10 +350,7 @@ func TestElectForChat(t *testing.T) {
 
 		Convey("should match model by ID", func() {
 			m := makeModel("gpt", "gpt-4", []conf.Capability{conf.Capability_CAPABILITY_CHAT})
-			uc := &UseCaseImpl{
-				models: []*model{m},
-				log:    slog.Default(),
-			}
+			uc := newTestUseCase([]*model{m}, nil)
 
 			result, err := uc.ElectForChat(context.Background(), &v1.ChatRequest{Model: "gpt"})
 			So(err, ShouldBeNil)
@@ -367,10 +360,7 @@ func TestElectForChat(t *testing.T) {
 
 		Convey("should fallback when requested model not found", func() {
 			m := makeModel("gpt", "gpt-4", []conf.Capability{conf.Capability_CAPABILITY_CHAT})
-			uc := &UseCaseImpl{
-				models: []*model{m},
-				log:    slog.Default(),
-			}
+			uc := newTestUseCase([]*model{m}, nil)
 
 			req := &v1.ChatRequest{Model: "nonexistent"}
 			result, err := uc.ElectForChat(context.Background(), req)
@@ -381,10 +371,7 @@ func TestElectForChat(t *testing.T) {
 
 		Convey("should skip models without chat capability", func() {
 			m := makeModel("embed-model", "text-embedding-ada", []conf.Capability{conf.Capability_CAPABILITY_EMBEDDING})
-			uc := &UseCaseImpl{
-				models: []*model{m},
-				log:    slog.Default(),
-			}
+			uc := newTestUseCase([]*model{m}, nil)
 
 			_, err := uc.ElectForChat(context.Background(), &v1.ChatRequest{Model: "embed-model"})
 			So(err, ShouldNotBeNil)
@@ -394,10 +381,7 @@ func TestElectForChat(t *testing.T) {
 		Convey("should skip models without chat repo", func() {
 			m := makeModel("no-repo", "gpt-4", []conf.Capability{conf.Capability_CAPABILITY_CHAT})
 			m.chatRepo = nil // No chat repo
-			uc := &UseCaseImpl{
-				models: []*model{m},
-				log:    slog.Default(),
-			}
+			uc := newTestUseCase([]*model{m}, nil)
 
 			_, err := uc.ElectForChat(context.Background(), &v1.ChatRequest{Model: "no-repo"})
 			So(err, ShouldNotBeNil)
@@ -406,10 +390,7 @@ func TestElectForChat(t *testing.T) {
 
 		Convey("should update model ID to upstream ID", func() {
 			m := makeModel("my-gpt", "gpt-4-turbo", []conf.Capability{conf.Capability_CAPABILITY_CHAT})
-			uc := &UseCaseImpl{
-				models: []*model{m},
-				log:    slog.Default(),
-			}
+			uc := newTestUseCase([]*model{m}, nil)
 
 			req := &v1.ChatRequest{Model: "my-gpt"}
 			result, err := uc.ElectForChat(context.Background(), req)
@@ -420,10 +401,7 @@ func TestElectForChat(t *testing.T) {
 
 		Convey("should keep model ID when no upstream ID", func() {
 			m := makeModel("gpt-4", "", []conf.Capability{conf.Capability_CAPABILITY_CHAT})
-			uc := &UseCaseImpl{
-				models: []*model{m},
-				log:    slog.Default(),
-			}
+			uc := newTestUseCase([]*model{m}, nil)
 
 			req := &v1.ChatRequest{Model: "gpt-4"}
 			result, err := uc.ElectForChat(context.Background(), req)
@@ -438,10 +416,7 @@ func TestElectForChat(t *testing.T) {
 			m.upstreamLimiters = &limiterGroup{
 				requestLimiters: []repository.RequestLimiter{concurrency},
 			}
-			uc := &UseCaseImpl{
-				models: []*model{m},
-				log:    slog.Default(),
-			}
+			uc := newTestUseCase([]*model{m}, nil)
 
 			// First election should succeed
 			result1, err := uc.ElectForChat(context.Background(), &v1.ChatRequest{Model: "gpt-4"})
@@ -472,10 +447,7 @@ func TestElectForChat(t *testing.T) {
 			m.upstreamLimiters = &limiterGroup{
 				requestLimiters: []repository.RequestLimiter{concurrency},
 			}
-			uc := &UseCaseImpl{
-				models: []*model{m},
-				log:    slog.Default(),
-			}
+			uc := newTestUseCase([]*model{m}, nil)
 
 			// First election should succeed
 			result1, err := uc.ElectForChat(context.Background(), &v1.ChatRequest{Model: "gpt-4"})

@@ -3,7 +3,6 @@ package model
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"testing"
 	"time"
 
@@ -197,10 +196,7 @@ func TestEmbeddingModel_Close(t *testing.T) {
 func TestElectForEmbedding(t *testing.T) {
 	Convey("Test ElectForEmbedding", t, func() {
 		Convey("with no models should return error", func() {
-			uc := &UseCaseImpl{
-				models: nil,
-				log:    slog.Default(),
-			}
+			uc := newTestUseCase(nil, nil)
 			_, err := uc.ElectForEmbedding(context.Background(), &v1.EmbedRequest{Model: "test"})
 			So(err, ShouldNotBeNil)
 			So(errors.Is(err, entity.ErrNoUpstream), ShouldBeTrue)
@@ -217,10 +213,7 @@ func TestElectForEmbedding(t *testing.T) {
 				upstreamLimiters: &limiterGroup{},
 				modelLimiters:    &limiterGroup{},
 			}
-			uc := &UseCaseImpl{
-				models: []*model{m},
-				log:    slog.Default(),
-			}
+			uc := newTestUseCase([]*model{m}, nil)
 
 			result, err := uc.ElectForEmbedding(context.Background(), &v1.EmbedRequest{Model: "text-embedding-ada"})
 			So(err, ShouldBeNil)
@@ -239,10 +232,7 @@ func TestElectForEmbedding(t *testing.T) {
 				upstreamLimiters: &limiterGroup{},
 				modelLimiters:    &limiterGroup{},
 			}
-			uc := &UseCaseImpl{
-				models: []*model{m},
-				log:    slog.Default(),
-			}
+			uc := newTestUseCase([]*model{m}, nil)
 
 			req := &v1.EmbedRequest{Model: "nonexistent"}
 			result, err := uc.ElectForEmbedding(context.Background(), req)
@@ -262,10 +252,7 @@ func TestElectForEmbedding(t *testing.T) {
 				upstreamLimiters: &limiterGroup{},
 				modelLimiters:    &limiterGroup{},
 			}
-			uc := &UseCaseImpl{
-				models: []*model{m},
-				log:    slog.Default(),
-			}
+			uc := newTestUseCase([]*model{m}, nil)
 
 			_, err := uc.ElectForEmbedding(context.Background(), &v1.EmbedRequest{Model: "chat-model"})
 			So(err, ShouldNotBeNil)
@@ -283,10 +270,7 @@ func TestElectForEmbedding(t *testing.T) {
 				upstreamLimiters: &limiterGroup{},
 				modelLimiters:    &limiterGroup{},
 			}
-			uc := &UseCaseImpl{
-				models: []*model{m},
-				log:    slog.Default(),
-			}
+			uc := newTestUseCase([]*model{m}, nil)
 
 			_, err := uc.ElectForEmbedding(context.Background(), &v1.EmbedRequest{Model: "no-repo"})
 			So(err, ShouldNotBeNil)
@@ -305,10 +289,7 @@ func TestElectForEmbedding(t *testing.T) {
 				upstreamLimiters: &limiterGroup{},
 				modelLimiters:    &limiterGroup{},
 			}
-			uc := &UseCaseImpl{
-				models: []*model{m},
-				log:    slog.Default(),
-			}
+			uc := newTestUseCase([]*model{m}, nil)
 
 			req := &v1.EmbedRequest{Model: "my-embed"}
 			result, err := uc.ElectForEmbedding(context.Background(), req)
@@ -331,10 +312,7 @@ func TestElectForEmbedding(t *testing.T) {
 				},
 				modelLimiters: &limiterGroup{},
 			}
-			uc := &UseCaseImpl{
-				models: []*model{m},
-				log:    slog.Default(),
-			}
+			uc := newTestUseCase([]*model{m}, nil)
 
 			result1, err := uc.ElectForEmbedding(context.Background(), &v1.EmbedRequest{Model: "ada"})
 			So(err, ShouldBeNil)

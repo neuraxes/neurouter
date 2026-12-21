@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"slices"
+	"sync"
 
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
 	"github.com/neuraxes/neurouter/internal/biz/chat"
@@ -13,6 +14,8 @@ import (
 
 type chatModel struct {
 	*model
+	snapshot        *routingSnapshot
+	releaseOnce     sync.Once
 	reservations    *reservationSet
 	estimatedTokens int64
 }
@@ -35,6 +38,9 @@ func (m *chatModel) RecordUsage(_ context.Context, stats *v1.Statistics) {
 
 func (m *chatModel) Close() {
 	m.reservations.cancel()
+	m.releaseOnce.Do(func() {
+		m.snapshot.release()
+	})
 }
 
 // estimateTokens provides a rough token estimate for a chat request.
@@ -79,6 +85,17 @@ func estimateTokens(req *v1.ChatRequest) int64 {
 }
 
 func (uc *UseCaseImpl) ElectForChat(ctx context.Context, req *v1.ChatRequest) (chat.Model, error) {
+	s := uc.acquireSnapshot()
+	if s == nil {
+		return nil, entity.ErrNoUpstream
+	}
+	handedOff := false
+	defer func() {
+		if !handedOff {
+			s.release()
+		}
+	}()
+
 	estimatedTokens := estimateTokens(req) // Estimate input tokens roughly: ~4 chars per token
 	estimatedTokens += 512                 // Add some buffer for output tokens
 
@@ -86,7 +103,7 @@ func (uc *UseCaseImpl) ElectForChat(ctx context.Context, req *v1.ChatRequest) (c
 	var allCandidates []*model
 	var matchingCandidates []*model
 
-	for _, m := range uc.models {
+	for _, m := range s.models {
 		if m.chatRepo == nil || !slices.Contains(m.config.Capabilities, conf.Capability_CAPABILITY_CHAT) {
 			continue
 		}
@@ -96,7 +113,7 @@ func (uc *UseCaseImpl) ElectForChat(ctx context.Context, req *v1.ChatRequest) (c
 		}
 	}
 
-	if a := uc.aliases[req.Model]; a != nil {
+	if a := s.aliases[req.Model]; a != nil {
 		for _, m := range a.models {
 			if m.chatRepo == nil || !slices.Contains(m.config.Capabilities, conf.Capability_CAPABILITY_CHAT) {
 				continue
@@ -148,8 +165,10 @@ func (uc *UseCaseImpl) ElectForChat(ctx context.Context, req *v1.ChatRequest) (c
 		req.Model = selected.config.Id
 	}
 
+	handedOff = true
 	return &chatModel{
 		model:           selected,
+		snapshot:        s,
 		reservations:    rs,
 		estimatedTokens: estimatedTokens,
 	}, nil

@@ -2,9 +2,10 @@ package model
 
 import (
 	"context"
-	"errors"
 	"iter"
+	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-kratos/kratos/v3/config"
@@ -15,20 +16,59 @@ import (
 	"github.com/neuraxes/neurouter/internal/conf"
 )
 
+func newTestUseCase(models []*model, aliases map[string]*alias) *UseCaseImpl {
+	return &UseCaseImpl{
+		current: newRoutingSnapshot(models, aliases, nil, nil),
+		log:     slog.Default(),
+	}
+}
+
 type mockKratosConfig struct {
+	mu       sync.Mutex
 	upstream *conf.Upstream
+	observer config.Observer
 }
 
 func (m *mockKratosConfig) Load() error    { return nil }
 func (m *mockKratosConfig) Scan(any) error { return nil }
 func (m *mockKratosConfig) Value(string) config.Value {
-	return &mockConfigValue{upstream: m.upstream}
+	m.mu.Lock()
+	u := m.upstream
+	m.mu.Unlock()
+	return &mockConfigValue{upstream: u}
 }
-func (m *mockKratosConfig) Watch(string, config.Observer) error { return nil }
-func (m *mockKratosConfig) Close() error                        { return nil }
+
+func (m *mockKratosConfig) Watch(_ string, o config.Observer) error {
+	m.mu.Lock()
+	m.observer = o
+	m.mu.Unlock()
+	return nil
+}
+
+func (m *mockKratosConfig) Close() error { return nil }
+
+func (m *mockKratosConfig) update(u *conf.Upstream) {
+	m.mu.Lock()
+	m.upstream = u
+	obs := m.observer
+	m.mu.Unlock()
+	if obs != nil {
+		obs("upstream", &mockConfigValue{upstream: u})
+	}
+}
+
+func (m *mockKratosConfig) triggerError(err error) {
+	m.mu.Lock()
+	obs := m.observer
+	m.mu.Unlock()
+	if obs != nil {
+		obs("upstream", &mockConfigValue{scanErr: err})
+	}
+}
 
 type mockConfigValue struct {
 	upstream *conf.Upstream
+	scanErr  error
 }
 
 func (v *mockConfigValue) Bool() (bool, error)                   { return false, nil }
@@ -38,11 +78,19 @@ func (v *mockConfigValue) String() (string, error)               { return "", ni
 func (v *mockConfigValue) Duration() (time.Duration, error)      { return 0, nil }
 func (v *mockConfigValue) Slice() ([]config.Value, error)        { return nil, nil }
 func (v *mockConfigValue) Map() (map[string]config.Value, error) { return nil, nil }
-func (v *mockConfigValue) Load() any                             { return v.upstream }
-func (v *mockConfigValue) Store(any)                             {}
+func (v *mockConfigValue) Load() any {
+	if v.upstream == nil && v.scanErr == nil {
+		return nil
+	}
+	return v.upstream
+}
+func (v *mockConfigValue) Store(any) {}
 func (v *mockConfigValue) Scan(dst any) error {
+	if v.scanErr != nil {
+		return v.scanErr
+	}
 	if v.upstream == nil {
-		return errors.New("no upstream config")
+		return config.ErrNotFound
 	}
 	proto.Merge(dst.(proto.Message), v.upstream)
 	return nil
@@ -60,6 +108,16 @@ func (m *mockChatRepo) ChatStream(context.Context, *entity.ChatRequest) iter.Seq
 }
 
 var _ repository.ChatRepo = (*mockChatRepo)(nil)
+
+type closableMockRepo struct {
+	mockChatEmbeddingRepo
+	closed atomic.Int32
+}
+
+func (r *closableMockRepo) Close() error {
+	r.closed.Add(1)
+	return nil
+}
 
 // mockEmbeddingRepo implements repository.EmbeddingRepo for testing.
 type mockEmbeddingRepo struct{}

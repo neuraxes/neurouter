@@ -51,15 +51,17 @@ func wireApp(configConfig config.Config, confServer *conf.Server, data *conf.Dat
 	repositoryUpstreamFactory := google.NewGoogleFactory(loggerProvider, tracerProvider, logger)
 	upstreamFactory2 := neurouter.NewNeurouterFactory(tracerProvider, logger)
 	upstreamFactory3 := openai.NewOpenAIFactory(loggerProvider, tracerProvider, logger)
-	useCaseImpl := model.NewModelUseCase(configConfig, limiterFactory, upstreamFactory, repositoryUpstreamFactory, upstreamFactory2, upstreamFactory3, logger)
-	meterProvider, cleanup3, err := telemetry.NewMeterProvider(data, resource)
+	useCaseImpl, cleanup3 := model.NewModelUseCase(configConfig, limiterFactory, upstreamFactory, repositoryUpstreamFactory, upstreamFactory2, upstreamFactory3, logger)
+	meterProvider, cleanup4, err := telemetry.NewMeterProvider(data, resource)
 	if err != nil {
+		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
 	genAIInstrumenter, err := observability.NewGenAIInstrumenter(tracerProvider, meterProvider)
 	if err != nil {
+		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -73,6 +75,7 @@ func wireApp(configConfig config.Config, confServer *conf.Server, data *conf.Dat
 	httpServer := server.NewHTTPServer(confServer, routerService, grpcWebFilter, loggerProvider, tracerProvider, logger)
 	app := newApp(logger, grpcServer, httpServer)
 	return app, func() {
+		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()

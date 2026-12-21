@@ -21,7 +21,6 @@ import (
 
 	"github.com/go-kratos/kratos/contrib/otel/v3/tracing"
 	"github.com/go-kratos/kratos/v3"
-	"github.com/go-kratos/kratos/v3/config"
 	"github.com/go-kratos/kratos/v3/config/env"
 	"github.com/go-kratos/kratos/v3/config/file"
 	"github.com/go-kratos/kratos/v3/log"
@@ -76,12 +75,9 @@ func main() {
 		slog.String("service.version", Version),
 	)
 	log.SetDefault(logger)
-	c := config.New(
-		config.WithSource(
-			file.NewSource(flagconf),
-			env.NewSource("NEUROUTER"),
-		),
-		config.WithResolveActualTypes(true),
+	c := conf.NewConfig(
+		file.NewSource(flagconf),
+		env.NewSource("NEUROUTER"),
 	)
 	defer c.Close()
 

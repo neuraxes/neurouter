@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"slices"
+	"sync"
 
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
 	"github.com/neuraxes/neurouter/internal/biz/embedding"
@@ -13,6 +14,8 @@ import (
 
 type embeddingModel struct {
 	*model
+	snapshot        *routingSnapshot
+	releaseOnce     sync.Once
 	reservations    *reservationSet
 	estimatedTokens int64
 }
@@ -31,6 +34,9 @@ func (m *embeddingModel) RecordUsage(_ context.Context, actualTokens int64) {
 
 func (m *embeddingModel) Close() {
 	m.reservations.cancel()
+	m.releaseOnce.Do(func() {
+		m.snapshot.release()
+	})
 }
 
 // estimateEmbeddingTokens provides a rough token estimate for an embedding request.
@@ -47,13 +53,24 @@ func estimateEmbeddingTokens(req *v1.EmbedRequest) int64 {
 }
 
 func (uc *UseCaseImpl) ElectForEmbedding(ctx context.Context, req *v1.EmbedRequest) (embedding.Model, error) {
+	s := uc.acquireSnapshot()
+	if s == nil {
+		return nil, entity.ErrNoUpstream
+	}
+	handedOff := false
+	defer func() {
+		if !handedOff {
+			s.release()
+		}
+	}()
+
 	estimatedTokens := estimateEmbeddingTokens(req) // Estimate input tokens roughly: ~4 chars per token
 
 	// Collect all available candidates
 	var allCandidates []*model
 	var matchingCandidates []*model
 
-	for _, m := range uc.models {
+	for _, m := range s.models {
 		if m.embeddingRepo == nil || !slices.Contains(m.config.Capabilities, conf.Capability_CAPABILITY_EMBEDDING) {
 			continue
 		}
@@ -63,7 +80,7 @@ func (uc *UseCaseImpl) ElectForEmbedding(ctx context.Context, req *v1.EmbedReque
 		}
 	}
 
-	if a := uc.aliases[req.Model]; a != nil {
+	if a := s.aliases[req.Model]; a != nil {
 		for _, m := range a.models {
 			if m.embeddingRepo == nil || !slices.Contains(m.config.Capabilities, conf.Capability_CAPABILITY_EMBEDDING) {
 				continue
@@ -115,8 +132,10 @@ func (uc *UseCaseImpl) ElectForEmbedding(ctx context.Context, req *v1.EmbedReque
 		req.Model = selected.config.Id
 	}
 
+	handedOff = true
 	return &embeddingModel{
 		model:           selected,
+		snapshot:        s,
 		reservations:    rs,
 		estimatedTokens: estimatedTokens,
 	}, nil

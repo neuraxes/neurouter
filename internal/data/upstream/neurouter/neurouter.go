@@ -24,6 +24,7 @@ import (
 	"github.com/go-kratos/kratos/contrib/otel/v3/tracing"
 	"github.com/go-kratos/kratos/v3/transport/grpc"
 	"go.opentelemetry.io/otel/trace"
+	googlegrpc "google.golang.org/grpc"
 
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
 	"github.com/neuraxes/neurouter/internal/biz/entity"
@@ -33,6 +34,7 @@ import (
 
 type upstream struct {
 	config          *conf.NeurouterConfig
+	conn            *googlegrpc.ClientConn
 	chatClient      v1.ChatClient
 	embeddingClient v1.EmbeddingClient
 	log             *slog.Logger
@@ -65,10 +67,18 @@ func newNeurouterUpstream(
 
 	return &upstream{
 		config:          config,
+		conn:            conn,
 		chatClient:      v1.NewChatClient(conn),
 		embeddingClient: v1.NewEmbeddingClient(conn),
 		log:             logger,
 	}, nil
+}
+
+func (r *upstream) Close() error {
+	if r.conn == nil {
+		return nil
+	}
+	return r.conn.Close()
 }
 
 func (r *upstream) Chat(ctx context.Context, req *entity.ChatRequest) (*entity.ChatResponse, error) {
