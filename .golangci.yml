@@ -68,9 +68,15 @@ linters:
             - "**/internal/service/**"
           deny:
             - pkg: github.com/neuraxes/neurouter/internal/data
-              desc: service layer must not import data; depend on biz instead
+              desc: service layer must not import data
             - pkg: github.com/neuraxes/neurouter/internal/server
               desc: service layer must not import server
+            - pkg: github.com/neuraxes/neurouter/internal/biz/chat
+              desc: service layer must declare its own use-case interfaces rather than importing concrete biz packages
+            - pkg: github.com/neuraxes/neurouter/internal/biz/embedding
+              desc: service layer must declare its own use-case interfaces rather than importing concrete biz packages
+            - pkg: github.com/neuraxes/neurouter/internal/biz/model
+              desc: service layer must declare its own use-case interfaces rather than importing concrete biz packages
         biz-layer:
           files:
             - "**/internal/biz/**"

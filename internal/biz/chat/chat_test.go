@@ -20,7 +20,7 @@ func TestChatStreamUsage(t *testing.T) {
 		model := &recordingModel{repo: repo}
 		instrumenter, err := observability.NewGenAIInstrumenter(nil, nil)
 		So(err, ShouldBeNil)
-		uc := NewChatUseCase(fixedElector{model: model}, instrumenter, slog.Default())
+		uc := NewUseCase(fixedElector{model: model}, instrumenter, slog.Default())
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		req := &v1.ChatRequest{Model: "test"}

@@ -26,30 +26,25 @@ import (
 	"github.com/neuraxes/neurouter/internal/biz/repository"
 )
 
-type UseCase interface {
-	Chat(ctx context.Context, req *entity.ChatRequest) (*entity.ChatResponse, error)
-	ChatStream(ctx context.Context, req *entity.ChatRequest, stream repository.ChatStreamServer) error
-}
-
-type chatUseCase struct {
+type UseCase struct {
 	elector      Elector
 	instrumenter *observability.GenAIInstrumenter
 	log          *slog.Logger
 }
 
-func NewChatUseCase(
+func NewUseCase(
 	elector Elector,
 	instrumenter *observability.GenAIInstrumenter,
 	logger *slog.Logger,
-) UseCase {
-	return &chatUseCase{
+) *UseCase {
+	return &UseCase{
 		elector:      elector,
 		instrumenter: instrumenter,
 		log:          logger,
 	}
 }
 
-func (uc *chatUseCase) Chat(ctx context.Context, req *entity.ChatRequest) (resp *entity.ChatResponse, err error) {
+func (uc *UseCase) Chat(ctx context.Context, req *entity.ChatRequest) (resp *entity.ChatResponse, err error) {
 	requestedModel := req.GetModel()
 	model, err := uc.elector.ElectForChat(ctx, req)
 	if err != nil {
@@ -79,7 +74,7 @@ func (uc *chatUseCase) Chat(ctx context.Context, req *entity.ChatRequest) (resp 
 	return
 }
 
-func (uc *chatUseCase) ChatStream(
+func (uc *UseCase) ChatStream(
 	ctx context.Context,
 	req *entity.ChatRequest,
 	server repository.ChatStreamServer,

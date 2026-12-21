@@ -84,7 +84,7 @@ func estimateTokens(req *v1.ChatRequest) int64 {
 	return textTokens + imageTokens
 }
 
-func (uc *UseCaseImpl) ElectForChat(ctx context.Context, req *v1.ChatRequest) (chat.Model, error) {
+func (uc *UseCase) ElectForChat(ctx context.Context, req *v1.ChatRequest) (chat.Model, error) {
 	s := uc.acquireSnapshot()
 	if s == nil {
 		return nil, entity.ErrNoUpstream

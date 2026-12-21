@@ -21,6 +21,10 @@ import (
 	"github.com/neuraxes/neurouter/internal/biz/entity"
 )
 
+type EmbeddingUseCase interface {
+	Embed(ctx context.Context, req *v1.EmbedRequest) (*v1.EmbedResponse, error)
+}
+
 // Embed creates embeddings for the given contents using the specified model.
 func (s *RouterService) Embed(ctx context.Context, req *v1.EmbedRequest) (resp *v1.EmbedResponse, err error) {
 	embedReq := &entity.EmbedRequest{

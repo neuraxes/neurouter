@@ -31,11 +31,7 @@ import (
 	"github.com/neuraxes/neurouter/internal/conf"
 )
 
-type UseCase interface {
-	ListAvailableModels(ctx context.Context) ([]*entity.ModelSpec, error)
-}
-
-type UseCaseImpl struct {
+type UseCase struct {
 	mu       sync.RWMutex
 	current  *routingSnapshot
 	reloadMu sync.Mutex
@@ -45,7 +41,7 @@ type UseCaseImpl struct {
 	log       *slog.Logger
 }
 
-func NewModelUseCase(
+func NewUseCase(
 	c config.Config,
 	limiterFactory repository.LimiterFactory,
 	anthropicFactory repository.UpstreamFactory[conf.AnthropicConfig],
@@ -53,8 +49,8 @@ func NewModelUseCase(
 	neurouterFactory repository.UpstreamFactory[conf.NeurouterConfig],
 	openAIFactory repository.UpstreamFactory[conf.OpenAIConfig],
 	logger *slog.Logger,
-) (*UseCaseImpl, func()) {
-	uc := &UseCaseImpl{
+) (*UseCase, func()) {
+	uc := &UseCase{
 		current: newRoutingSnapshot(nil, nil, nil, nil),
 		factories: upstreamFactories{
 			limiter:   limiterFactory,
@@ -79,7 +75,7 @@ func NewModelUseCase(
 	return uc, uc.close
 }
 
-func (uc *UseCaseImpl) ListAvailableModels(_ context.Context) ([]*entity.ModelSpec, error) {
+func (uc *UseCase) ListAvailableModels(_ context.Context) ([]*entity.ModelSpec, error) {
 	s := uc.currentSnapshot()
 	if s == nil {
 		return nil, nil
@@ -105,118 +101,18 @@ func (uc *UseCaseImpl) ListAvailableModels(_ context.Context) ([]*entity.ModelSp
 	return specs, nil
 }
 
-type upstreamFactories struct {
-	limiter   repository.LimiterFactory
-	anthropic repository.UpstreamFactory[conf.AnthropicConfig]
-	google    repository.UpstreamFactory[conf.GoogleConfig]
-	neurouter repository.UpstreamFactory[conf.NeurouterConfig]
-	openAI    repository.UpstreamFactory[conf.OpenAIConfig]
-}
+func (uc *UseCase) reloadFromValue(v config.Value) {
+	uc.reloadMu.Lock()
+	defer uc.reloadMu.Unlock()
 
-type model struct {
-	config           *conf.Model
-	upstreamConfig   *conf.UpstreamConfig
-	chatRepo         repository.ChatRepo
-	embeddingRepo    repository.EmbeddingRepo
-	upstreamLimiters *limiterGroup // shared across models in same upstream
-	modelLimiters    *limiterGroup // specific to this model
-}
-
-type alias struct {
-	config *conf.AliasConfig
-	models []*model
-}
-
-type repoHandle struct {
-	name      string
-	repo      repository.Repo
-	owners    atomic.Int64
-	closeOnce sync.Once
-	log       *slog.Logger
-}
-
-func newRepoHandle(name string, repo repository.Repo, logger *slog.Logger) *repoHandle {
-	h := &repoHandle{
-		name: name,
-		repo: repo,
-		log:  logger,
-	}
-	h.owners.Store(1)
-	return h
-}
-
-func (h *repoHandle) acquire() {
-	h.owners.Add(1)
-}
-
-func (h *repoHandle) release() {
-	if h.owners.Add(-1) != 0 {
+	if uc.closed {
 		return
 	}
-	h.closeOnce.Do(func() {
-		closer, ok := h.repo.(io.Closer)
-		if !ok {
-			return
-		}
-		if err := closer.Close(); err != nil && h.log != nil {
-			h.log.Error("failed to close upstream repository", "error", err, "upstream", h.name)
-		}
-	})
+
+	uc.reloadFromValueLocked(v)
 }
 
-type modelLimiterEntry struct {
-	scheduling *conf.ModelScheduling
-	limiters   *limiterGroup
-}
-
-type upstreamEntry struct {
-	config        *conf.UpstreamConfig
-	repo          *repoHandle
-	limiters      *limiterGroup
-	modelLimiters map[string]*modelLimiterEntry
-}
-
-// routingSnapshot is an immutable routing table whose lifetime is reference-counted.
-// In-flight requests hold a reference until their elected model closes, so retired
-// upstream connections are closed only after all active requests using them finish.
-type routingSnapshot struct {
-	models  []*model
-	aliases map[string]*alias
-	entries []*upstreamEntry
-	byName  map[string]*upstreamEntry
-
-	refs atomic.Int64
-}
-
-func newRoutingSnapshot(
-	models []*model,
-	aliases map[string]*alias,
-	entries []*upstreamEntry,
-	byName map[string]*upstreamEntry,
-) *routingSnapshot {
-	s := &routingSnapshot{
-		models:  models,
-		aliases: aliases,
-		entries: entries,
-		byName:  byName,
-	}
-	s.refs.Store(1)
-	return s
-}
-
-func (s *routingSnapshot) release() {
-	if s == nil {
-		return
-	}
-	if s.refs.Add(-1) != 0 {
-		return
-	}
-	for _, entry := range s.entries {
-		entry.repo.release()
-	}
-}
-
-func (uc *UseCaseImpl) reloadFromConfig(c config.Config) {
+func (uc *UseCase) reloadFromConfig(c config.Config) {
 	uc.reloadMu.Lock()
 	defer uc.reloadMu.Unlock()
 
@@ -232,20 +128,9 @@ func (uc *UseCaseImpl) reloadFromConfig(c config.Config) {
 	uc.reloadFromValueLocked(v)
 }
 
-func (uc *UseCaseImpl) reloadFromValue(v config.Value) {
-	uc.reloadMu.Lock()
-	defer uc.reloadMu.Unlock()
-
-	if uc.closed {
-		return
-	}
-
-	uc.reloadFromValueLocked(v)
-}
-
 // reloadFromValueLocked scans inside reloadMu so concurrent watch callbacks from
 // multiple sources always read the latest cached config value in serialization order.
-func (uc *UseCaseImpl) reloadFromValueLocked(v config.Value) {
+func (uc *UseCase) reloadFromValueLocked(v config.Value) {
 	var next conf.Upstream
 	if err := v.Scan(&next); err != nil {
 		if !errors.Is(err, config.ErrNotFound) {
@@ -257,7 +142,7 @@ func (uc *UseCaseImpl) reloadFromValueLocked(v config.Value) {
 	uc.reloadLocked(&next)
 }
 
-func (uc *UseCaseImpl) reloadLocked(upstream *conf.Upstream) {
+func (uc *UseCase) reloadLocked(upstream *conf.Upstream) {
 	next := uc.buildSnapshot(uc.current, upstream)
 
 	uc.mu.Lock()
@@ -275,7 +160,7 @@ func (uc *UseCaseImpl) reloadLocked(upstream *conf.Upstream) {
 	)
 }
 
-func (uc *UseCaseImpl) buildSnapshot(prev *routingSnapshot, upstream *conf.Upstream) *routingSnapshot {
+func (uc *UseCase) buildSnapshot(prev *routingSnapshot, upstream *conf.Upstream) *routingSnapshot {
 	if upstream == nil {
 		return newRoutingSnapshot(nil, nil, nil, nil)
 	}
@@ -316,7 +201,7 @@ func (uc *UseCaseImpl) buildSnapshot(prev *routingSnapshot, upstream *conf.Upstr
 	return newRoutingSnapshot(models, aliases, entries, byName)
 }
 
-func (uc *UseCaseImpl) buildUpstreamEntry(
+func (uc *UseCase) buildUpstreamEntry(
 	prev *upstreamEntry,
 	upstreamConfig *conf.UpstreamConfig,
 ) (*upstreamEntry, []*model, bool) {
@@ -409,7 +294,7 @@ func (uc *UseCaseImpl) buildUpstreamEntry(
 	return entry, models, true
 }
 
-func (uc *UseCaseImpl) createRepo(upstreamConfig *conf.UpstreamConfig) (repository.Repo, error) {
+func (uc *UseCase) createRepo(upstreamConfig *conf.UpstreamConfig) (repository.Repo, error) {
 	switch upstreamConfig.GetConfig().(type) {
 	case *conf.UpstreamConfig_Neurouter:
 		return uc.factories.neurouter(upstreamConfig.GetNeurouter())
@@ -422,75 +307,6 @@ func (uc *UseCaseImpl) createRepo(upstreamConfig *conf.UpstreamConfig) (reposito
 	default:
 		return nil, errors.New("missing upstream provider config")
 	}
-}
-
-func (uc *UseCaseImpl) buildAliases(aliasConfigs []*conf.AliasConfig, models []*model) map[string]*alias {
-	aliases := make(map[string]*alias, len(aliasConfigs))
-	for _, ac := range aliasConfigs {
-		actual := ac.GetActual()
-		if actual == nil {
-			uc.log.Error("alias is missing actual config", "alias", ac.GetId())
-			continue
-		}
-		var resolved []*model
-		for _, m := range models {
-			if m.config.Id != actual.GetModel() {
-				continue
-			}
-			if upstreamName := actual.GetUpstream(); upstreamName != "" && m.upstreamConfig.Name != upstreamName {
-				continue
-			}
-			resolved = append(resolved, m)
-		}
-		if len(resolved) == 0 {
-			uc.log.Error(
-				"alias target model not found",
-				"alias", ac.GetId(),
-				"upstream", actual.GetUpstream(),
-				"model", actual.GetModel(),
-			)
-			continue
-		}
-		aliases[ac.GetId()] = &alias{config: ac, models: resolved}
-	}
-	return aliases
-}
-
-// acquireSnapshot reads the current snapshot and increments its reference count
-// under the read lock so reload cannot drop the final reference and close retired
-// repositories before an in-flight election finishes acquiring its reference.
-func (uc *UseCaseImpl) acquireSnapshot() *routingSnapshot {
-	uc.mu.RLock()
-	s := uc.current
-	if s != nil {
-		s.refs.Add(1)
-	}
-	uc.mu.RUnlock()
-	return s
-}
-
-func (uc *UseCaseImpl) currentSnapshot() *routingSnapshot {
-	uc.mu.RLock()
-	s := uc.current
-	uc.mu.RUnlock()
-	return s
-}
-
-func (uc *UseCaseImpl) close() {
-	uc.reloadMu.Lock()
-	defer uc.reloadMu.Unlock()
-
-	if uc.closed {
-		return
-	}
-	uc.closed = true
-
-	uc.mu.Lock()
-	old := uc.current
-	uc.current = nil
-	uc.mu.Unlock()
-
-	old.release()
 }
 
 func sameProviderConfig(a, b *conf.UpstreamConfig) bool {
@@ -535,6 +351,75 @@ func sameModelScheduling(a, b *conf.ModelScheduling) bool {
 	return proto.Equal(a, b)
 }
 
+func (uc *UseCase) buildAliases(aliasConfigs []*conf.AliasConfig, models []*model) map[string]*alias {
+	aliases := make(map[string]*alias, len(aliasConfigs))
+	for _, ac := range aliasConfigs {
+		actual := ac.GetActual()
+		if actual == nil {
+			uc.log.Error("alias is missing actual config", "alias", ac.GetId())
+			continue
+		}
+		var resolved []*model
+		for _, m := range models {
+			if m.config.Id != actual.GetModel() {
+				continue
+			}
+			if upstreamName := actual.GetUpstream(); upstreamName != "" && m.upstreamConfig.Name != upstreamName {
+				continue
+			}
+			resolved = append(resolved, m)
+		}
+		if len(resolved) == 0 {
+			uc.log.Error(
+				"alias target model not found",
+				"alias", ac.GetId(),
+				"upstream", actual.GetUpstream(),
+				"model", actual.GetModel(),
+			)
+			continue
+		}
+		aliases[ac.GetId()] = &alias{config: ac, models: resolved}
+	}
+	return aliases
+}
+
+func (uc *UseCase) close() {
+	uc.reloadMu.Lock()
+	defer uc.reloadMu.Unlock()
+
+	if uc.closed {
+		return
+	}
+	uc.closed = true
+
+	uc.mu.Lock()
+	old := uc.current
+	uc.current = nil
+	uc.mu.Unlock()
+
+	old.release()
+}
+
+func (uc *UseCase) currentSnapshot() *routingSnapshot {
+	uc.mu.RLock()
+	s := uc.current
+	uc.mu.RUnlock()
+	return s
+}
+
+// acquireSnapshot reads the current snapshot and increments its reference count
+// under the read lock so reload cannot drop the final reference and close retired
+// repositories before an in-flight election finishes acquiring its reference.
+func (uc *UseCase) acquireSnapshot() *routingSnapshot {
+	uc.mu.RLock()
+	s := uc.current
+	if s != nil {
+		s.refs.Add(1)
+	}
+	uc.mu.RUnlock()
+	return s
+}
+
 func convertModelConfigToSpec(cfg *conf.Model) *entity.ModelSpec {
 	modalities := make([]v1.Modality, 0, len(cfg.Modalities))
 	for _, modality := range cfg.Modalities {
@@ -553,4 +438,115 @@ func convertModelConfigToSpec(cfg *conf.Model) *entity.ModelSpec {
 		Capabilities:  capabilities,
 		ContextLength: cfg.ContextLength,
 	}
+}
+
+type upstreamFactories struct {
+	limiter   repository.LimiterFactory
+	anthropic repository.UpstreamFactory[conf.AnthropicConfig]
+	google    repository.UpstreamFactory[conf.GoogleConfig]
+	neurouter repository.UpstreamFactory[conf.NeurouterConfig]
+	openAI    repository.UpstreamFactory[conf.OpenAIConfig]
+}
+
+// routingSnapshot is an immutable routing table whose lifetime is reference-counted.
+// In-flight requests hold a reference until their elected model closes, so retired
+// upstream connections are closed only after all active requests using them finish.
+type routingSnapshot struct {
+	models  []*model
+	aliases map[string]*alias
+	entries []*upstreamEntry
+	byName  map[string]*upstreamEntry
+
+	refs atomic.Int64
+}
+
+func newRoutingSnapshot(
+	models []*model,
+	aliases map[string]*alias,
+	entries []*upstreamEntry,
+	byName map[string]*upstreamEntry,
+) *routingSnapshot {
+	s := &routingSnapshot{
+		models:  models,
+		aliases: aliases,
+		entries: entries,
+		byName:  byName,
+	}
+	s.refs.Store(1)
+	return s
+}
+
+func (s *routingSnapshot) release() {
+	if s == nil {
+		return
+	}
+	if s.refs.Add(-1) != 0 {
+		return
+	}
+	for _, entry := range s.entries {
+		entry.repo.release()
+	}
+}
+
+type model struct {
+	config           *conf.Model
+	upstreamConfig   *conf.UpstreamConfig
+	chatRepo         repository.ChatRepo
+	embeddingRepo    repository.EmbeddingRepo
+	upstreamLimiters *limiterGroup // shared across models in same upstream
+	modelLimiters    *limiterGroup // specific to this model
+}
+
+type alias struct {
+	config *conf.AliasConfig
+	models []*model
+}
+
+type upstreamEntry struct {
+	config        *conf.UpstreamConfig
+	repo          *repoHandle
+	limiters      *limiterGroup
+	modelLimiters map[string]*modelLimiterEntry
+}
+
+type modelLimiterEntry struct {
+	scheduling *conf.ModelScheduling
+	limiters   *limiterGroup
+}
+
+type repoHandle struct {
+	name      string
+	repo      repository.Repo
+	owners    atomic.Int64
+	closeOnce sync.Once
+	log       *slog.Logger
+}
+
+func newRepoHandle(name string, repo repository.Repo, logger *slog.Logger) *repoHandle {
+	h := &repoHandle{
+		name: name,
+		repo: repo,
+		log:  logger,
+	}
+	h.owners.Store(1)
+	return h
+}
+
+func (h *repoHandle) acquire() {
+	h.owners.Add(1)
+}
+
+func (h *repoHandle) release() {
+	if h.owners.Add(-1) != 0 {
+		return
+	}
+	h.closeOnce.Do(func() {
+		closer, ok := h.repo.(io.Closer)
+		if !ok {
+			return
+		}
+		if err := closer.Close(); err != nil && h.log != nil {
+			h.log.Error("failed to close upstream repository", "error", err, "upstream", h.name)
+		}
+	})
 }

@@ -193,7 +193,7 @@ func formatSchema(schema *structpb.Struct) string {
 	return string(j)
 }
 
-func (uc *chatUseCase) printChat(req *v1.ChatRequest, resp *v1.ChatResponse) error {
+func (uc *UseCase) printChat(req *v1.ChatRequest, resp *v1.ChatResponse) error {
 	data := struct {
 		Request  *v1.ChatRequest
 		Response *v1.ChatResponse

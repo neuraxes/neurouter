@@ -22,6 +22,10 @@ import (
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
 )
 
+type ModelUseCase interface {
+	ListAvailableModels(ctx context.Context) ([]*v1.ModelSpec, error)
+}
+
 func (s *RouterService) ListModel(
 	ctx context.Context,
 	_ *v1.ListModelRequest,

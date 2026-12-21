@@ -25,7 +25,7 @@ import (
 	"github.com/neuraxes/neurouter/internal/biz/repository"
 )
 
-func (uc *chatUseCase) recoverChatRequest(ctx context.Context, req *entity.ChatRequest, err error) bool {
+func (uc *UseCase) recoverChatRequest(ctx context.Context, req *entity.ChatRequest, err error) bool {
 	if ctx.Err() != nil || !errors.Is(err, entity.ErrInvalidReasoningState) {
 		return false
 	}
@@ -36,7 +36,7 @@ func (uc *chatUseCase) recoverChatRequest(ctx context.Context, req *entity.ChatR
 	return true
 }
 
-func (uc *chatUseCase) chatWithRecovery(
+func (uc *UseCase) chatWithRecovery(
 	ctx context.Context, repo repository.ChatRepo, req *entity.ChatRequest,
 ) (*entity.ChatResponse, error) {
 	resp, err := repo.Chat(ctx, req)
@@ -46,7 +46,7 @@ func (uc *chatUseCase) chatWithRecovery(
 	return resp, err
 }
 
-func (uc *chatUseCase) chatStreamWithRecovery(
+func (uc *UseCase) chatStreamWithRecovery(
 	ctx context.Context, repo repository.ChatRepo, req *entity.ChatRequest,
 ) iter.Seq2[*entity.ChatEvent, error] {
 	return func(yield func(*entity.ChatEvent, error) bool) {

@@ -16,8 +16,8 @@ import (
 	"github.com/neuraxes/neurouter/internal/conf"
 )
 
-func newTestUseCase(models []*model, aliases map[string]*alias) *UseCaseImpl {
-	return &UseCaseImpl{
+func newTestUseCase(models []*model, aliases map[string]*alias) *UseCase {
+	return &UseCase{
 		current: newRoutingSnapshot(models, aliases, nil, nil),
 		log:     slog.Default(),
 	}

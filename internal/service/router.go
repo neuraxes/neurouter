@@ -18,25 +18,22 @@ import (
 	"log/slog"
 
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
-	"github.com/neuraxes/neurouter/internal/biz/chat"
-	"github.com/neuraxes/neurouter/internal/biz/embedding"
-	"github.com/neuraxes/neurouter/internal/biz/model"
 )
 
 type RouterService struct {
 	v1.UnimplementedModelServer
 	v1.UnimplementedChatServer
 	v1.UnimplementedEmbeddingServer
-	chat      chat.UseCase
-	model     model.UseCase
-	embedding embedding.UseCase
+	chat      ChatUseCase
+	model     ModelUseCase
+	embedding EmbeddingUseCase
 	log       *slog.Logger
 }
 
 func NewRouterService(
-	chat chat.UseCase,
-	model model.UseCase,
-	embedding embedding.UseCase,
+	chat ChatUseCase,
+	model ModelUseCase,
+	embedding EmbeddingUseCase,
 	logger *slog.Logger,
 ) *RouterService {
 	return &RouterService{

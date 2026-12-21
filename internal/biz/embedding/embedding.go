@@ -25,11 +25,7 @@ import (
 	"github.com/neuraxes/neurouter/internal/biz/observability"
 )
 
-type UseCase interface {
-	Embed(ctx context.Context, req *entity.EmbedRequest) (*entity.EmbedResponse, error)
-}
-
-type useCase struct {
+type UseCase struct {
 	elector      Elector
 	instrumenter *observability.GenAIInstrumenter
 	log          *slog.Logger
@@ -40,8 +36,8 @@ func NewUseCase(
 	elector Elector,
 	instrumenter *observability.GenAIInstrumenter,
 	logger *slog.Logger,
-) UseCase {
-	return &useCase{
+) *UseCase {
+	return &UseCase{
 		elector:      elector,
 		instrumenter: instrumenter,
 		log:          logger,
@@ -49,7 +45,7 @@ func NewUseCase(
 }
 
 // Embed creates embeddings for the given contents using the specified model.
-func (uc *useCase) Embed(ctx context.Context, req *entity.EmbedRequest) (resp *entity.EmbedResponse, err error) {
+func (uc *UseCase) Embed(ctx context.Context, req *entity.EmbedRequest) (resp *entity.EmbedResponse, err error) {
 	requestedModel := req.GetModel()
 	model, err := uc.elector.ElectForEmbedding(ctx, req)
 	if err != nil {

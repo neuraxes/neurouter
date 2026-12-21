@@ -16,8 +16,8 @@ import (
 	"github.com/neuraxes/neurouter/internal/conf"
 )
 
-func TestNewModelUseCase(t *testing.T) {
-	Convey("Test NewModelUseCase", t, func() {
+func TestNewUseCase(t *testing.T) {
+	Convey("Test NewUseCase", t, func() {
 		// Factories that return mock repos
 		openAIFactory := func(*conf.OpenAIConfig) (repository.Repo, error) {
 			return &mockChatEmbeddingRepo{}, nil
@@ -35,7 +35,7 @@ func TestNewModelUseCase(t *testing.T) {
 		limiterFactory := &fakeLimiterFactory{}
 
 		Convey("with nil config should return empty use case", func() {
-			uc, cleanup := NewModelUseCase(
+			uc, cleanup := NewUseCase(
 				&mockKratosConfig{},
 				limiterFactory,
 				anthropicFactory,
@@ -55,7 +55,7 @@ func TestNewModelUseCase(t *testing.T) {
 			c := &conf.Upstream{
 				Configs: []*conf.UpstreamConfig{},
 			}
-			uc, cleanup := NewModelUseCase(
+			uc, cleanup := NewUseCase(
 				&mockKratosConfig{upstream: c},
 				limiterFactory,
 				anthropicFactory,
@@ -93,7 +93,7 @@ func TestNewModelUseCase(t *testing.T) {
 				},
 			}
 
-			uc, cleanup := NewModelUseCase(
+			uc, cleanup := NewUseCase(
 				&mockKratosConfig{upstream: c},
 				limiterFactory,
 				anthropicFactory,
@@ -133,7 +133,7 @@ func TestNewModelUseCase(t *testing.T) {
 				},
 			}
 
-			uc, cleanup := NewModelUseCase(
+			uc, cleanup := NewUseCase(
 				&mockKratosConfig{upstream: c},
 				limiterFactory,
 				anthropicFactory,
@@ -176,7 +176,7 @@ func TestNewModelUseCase(t *testing.T) {
 				},
 			}
 
-			uc, cleanup := NewModelUseCase(
+			uc, cleanup := NewUseCase(
 				&mockKratosConfig{upstream: c},
 				limiterFactory,
 				anthropicFactory,
@@ -213,7 +213,7 @@ func TestNewModelUseCase(t *testing.T) {
 				},
 			}
 
-			uc, cleanup := NewModelUseCase(
+			uc, cleanup := NewUseCase(
 				&mockKratosConfig{upstream: c},
 				limiterFactory,
 				anthropicFactory,
@@ -248,7 +248,7 @@ func TestNewModelUseCase(t *testing.T) {
 				},
 			}
 
-			uc, cleanup := NewModelUseCase(
+			uc, cleanup := NewUseCase(
 				&mockKratosConfig{upstream: c},
 				limiterFactory,
 				anthropicFactory,
@@ -273,7 +273,7 @@ func TestNewModelUseCase(t *testing.T) {
 				},
 			}
 
-			uc, cleanup := NewModelUseCase(
+			uc, cleanup := NewUseCase(
 				&mockKratosConfig{upstream: c},
 				limiterFactory,
 				anthropicFactory,
@@ -319,7 +319,7 @@ func TestModelUseCase_HotReload(t *testing.T) {
 
 		Convey("should load upstreams when config is added after empty startup", func() {
 			cfg := &mockKratosConfig{}
-			uc, cleanup := NewModelUseCase(
+			uc, cleanup := NewUseCase(
 				cfg,
 				limiterFactory,
 				anthropicFactory,
@@ -382,7 +382,7 @@ func TestModelUseCase_HotReload(t *testing.T) {
 					},
 				},
 			}
-			uc, cleanup := NewModelUseCase(
+			uc, cleanup := NewUseCase(
 				cfg,
 				limiterFactory,
 				anthropicFactory,
@@ -423,7 +423,7 @@ func TestModelUseCase_HotReload(t *testing.T) {
 					},
 				},
 			}
-			uc, cleanup := NewModelUseCase(
+			uc, cleanup := NewUseCase(
 				cfg,
 				limiterFactory,
 				anthropicFactory,
@@ -519,7 +519,7 @@ func TestModelUseCase_HotReload(t *testing.T) {
 					},
 				},
 			}
-			uc, cleanup := NewModelUseCase(
+			uc, cleanup := NewUseCase(
 				cfg,
 				limiterFactory,
 				anthropicFactory,
@@ -610,7 +610,7 @@ func TestModelUseCase_HotReload(t *testing.T) {
 					},
 				},
 			}
-			uc, cleanup := NewModelUseCase(
+			uc, cleanup := NewUseCase(
 				cfg,
 				limiterFactory,
 				anthropicFactory,

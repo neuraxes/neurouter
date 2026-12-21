@@ -26,7 +26,7 @@ import (
 
 func TestPrintChat(t *testing.T) {
 	Convey("Test PrintChat", t, func() {
-		uc := &chatUseCase{log: slog.Default()}
+		uc := &UseCase{log: slog.Default()}
 		req := &v1.ChatRequest{
 			Id:    "req-id",
 			Model: "gemini-2.5-pro",

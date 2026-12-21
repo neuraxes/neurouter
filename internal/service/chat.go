@@ -22,18 +22,12 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/neuraxes/neurouter/api/neurouter/v1"
-	"github.com/neuraxes/neurouter/internal/biz/entity"
+	"github.com/neuraxes/neurouter/internal/biz/repository"
 )
 
-// acceptChatRequest copies the inbound request so the caller's message is never
-// mutated, and assigns the request id that every response and event of the turn
-// echoes back.
-func acceptChatRequest(req *v1.ChatRequest) *v1.ChatRequest {
-	chatReq := proto.Clone(req).(*v1.ChatRequest)
-	if chatReq.Id == "" {
-		chatReq.Id = uuid.NewString()
-	}
-	return chatReq
+type ChatUseCase interface {
+	Chat(ctx context.Context, req *v1.ChatRequest) (*v1.ChatResponse, error)
+	ChatStream(ctx context.Context, req *v1.ChatRequest, stream repository.ChatStreamServer) error
 }
 
 func (s *RouterService) Chat(ctx context.Context, req *v1.ChatRequest) (resp *v1.ChatResponse, err error) {
@@ -46,14 +40,6 @@ func (s *RouterService) Chat(ctx context.Context, req *v1.ChatRequest) (resp *v1
 	return
 }
 
-type wrappedChatStreamServer struct {
-	srv v1.Chat_ChatStreamServer
-}
-
-func (w *wrappedChatStreamServer) Send(event *entity.ChatEvent) error {
-	return w.srv.Send(event)
-}
-
 func (s *RouterService) ChatStream(req *v1.ChatRequest, srv v1.Chat_ChatStreamServer) error {
 	if claims, ok := jwt.FromContext(srv.Context()); ok {
 		sub, _ := claims.GetSubject()
@@ -62,4 +48,23 @@ func (s *RouterService) ChatStream(req *v1.ChatRequest, srv v1.Chat_ChatStreamSe
 
 	err := s.chat.ChatStream(srv.Context(), acceptChatRequest(req), &wrappedChatStreamServer{srv})
 	return err
+}
+
+// acceptChatRequest copies the inbound request so the caller's message is never
+// mutated, and assigns the request id that every response and event of the turn
+// echoes back.
+func acceptChatRequest(req *v1.ChatRequest) *v1.ChatRequest {
+	chatReq := proto.Clone(req).(*v1.ChatRequest)
+	if chatReq.Id == "" {
+		chatReq.Id = uuid.NewString()
+	}
+	return chatReq
+}
+
+type wrappedChatStreamServer struct {
+	srv v1.Chat_ChatStreamServer
+}
+
+func (w *wrappedChatStreamServer) Send(event *v1.ChatEvent) error {
+	return w.srv.Send(event)
 }

@@ -51,7 +51,7 @@ func wireApp(configConfig config.Config, confServer *conf.Server, data *conf.Dat
 	repositoryUpstreamFactory := google.NewGoogleFactory(loggerProvider, tracerProvider, logger)
 	upstreamFactory2 := neurouter.NewNeurouterFactory(tracerProvider, logger)
 	upstreamFactory3 := openai.NewOpenAIFactory(loggerProvider, tracerProvider, logger)
-	useCaseImpl, cleanup3 := model.NewModelUseCase(configConfig, limiterFactory, upstreamFactory, repositoryUpstreamFactory, upstreamFactory2, upstreamFactory3, logger)
+	useCase, cleanup3 := model.NewUseCase(configConfig, limiterFactory, upstreamFactory, repositoryUpstreamFactory, upstreamFactory2, upstreamFactory3, logger)
 	meterProvider, cleanup4, err := telemetry.NewMeterProvider(data, resource)
 	if err != nil {
 		cleanup3()
@@ -67,9 +67,9 @@ func wireApp(configConfig config.Config, confServer *conf.Server, data *conf.Dat
 		cleanup()
 		return nil, nil, err
 	}
-	useCase := chat.NewChatUseCase(useCaseImpl, genAIInstrumenter, logger)
-	embeddingUseCase := embedding.NewUseCase(useCaseImpl, genAIInstrumenter, logger)
-	routerService := service.NewRouterService(useCase, useCaseImpl, embeddingUseCase, logger)
+	chatUseCase := chat.NewUseCase(useCase, genAIInstrumenter, logger)
+	embeddingUseCase := embedding.NewUseCase(useCase, genAIInstrumenter, logger)
+	routerService := service.NewRouterService(chatUseCase, useCase, embeddingUseCase, logger)
 	grpcServer := server.NewGRPCServer(confServer, routerService, tracerProvider, logger)
 	grpcWebFilter := server.NewGRPCWebFilter(confServer, grpcServer)
 	httpServer := server.NewHTTPServer(confServer, routerService, grpcWebFilter, loggerProvider, tracerProvider, logger)

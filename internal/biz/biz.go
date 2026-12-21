@@ -24,11 +24,10 @@ import (
 )
 
 var ProviderSet = wire.NewSet(
-	chat.NewChatUseCase,
-	model.NewModelUseCase,
+	chat.NewUseCase,
+	model.NewUseCase,
 	embedding.NewUseCase,
 	observability.NewGenAIInstrumenter,
-	wire.Bind(new(model.UseCase), new(*model.UseCaseImpl)),
-	wire.Bind(new(chat.Elector), new(*model.UseCaseImpl)),
-	wire.Bind(new(embedding.Elector), new(*model.UseCaseImpl)),
+	wire.Bind(new(chat.Elector), new(*model.UseCase)),
+	wire.Bind(new(embedding.Elector), new(*model.UseCase)),
 )

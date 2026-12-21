@@ -26,6 +26,9 @@ import (
 	"github.com/google/wire"
 
 	"github.com/neuraxes/neurouter/internal/biz"
+	"github.com/neuraxes/neurouter/internal/biz/chat"
+	"github.com/neuraxes/neurouter/internal/biz/embedding"
+	"github.com/neuraxes/neurouter/internal/biz/model"
 	"github.com/neuraxes/neurouter/internal/conf"
 	"github.com/neuraxes/neurouter/internal/data"
 	"github.com/neuraxes/neurouter/internal/server"
@@ -34,5 +37,14 @@ import (
 
 // wireApp init kratos application.
 func wireApp(config.Config, *conf.Server, *conf.Data, *slog.Logger) (*kratos.App, func(), error) {
-	panic(wire.Build(server.ProviderSet, data.ProviderSet, biz.ProviderSet, service.ProviderSet, newApp))
+	panic(wire.Build(
+		server.ProviderSet,
+		data.ProviderSet,
+		biz.ProviderSet,
+		service.ProviderSet,
+		wire.Bind(new(service.ChatUseCase), new(*chat.UseCase)),
+		wire.Bind(new(service.ModelUseCase), new(*model.UseCase)),
+		wire.Bind(new(service.EmbeddingUseCase), new(*embedding.UseCase)),
+		newApp,
+	))
 }

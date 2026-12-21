@@ -52,7 +52,7 @@ func estimateEmbeddingTokens(req *v1.EmbedRequest) int64 {
 	return int64(totalChars/4) + 1
 }
 
-func (uc *UseCaseImpl) ElectForEmbedding(ctx context.Context, req *v1.EmbedRequest) (embedding.Model, error) {
+func (uc *UseCase) ElectForEmbedding(ctx context.Context, req *v1.EmbedRequest) (embedding.Model, error) {
 	s := uc.acquireSnapshot()
 	if s == nil {
 		return nil, entity.ErrNoUpstream
